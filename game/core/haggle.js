@@ -3,6 +3,7 @@
 {
   const FISH_WORDS = [[/\btrouts?\b/, 'river_trout'], [/\bperch(es)?\b/, 'silver_perch'], [/\bsalmons?\b/, 'salmon'], [/\btunas?\b/, 'tuna'], [/\bsword ?fish(es)?\b/, 'swordfish'], [/\bsharks?\b/, 'shark'], [/\bcarps?\b/, 'spectral_carp'], [/\bangler ?fish(es)?\b|\banglers?\b(?!['’]| (vest|cap))/, 'anglerfish'], [/\boar ?fish(es)?\b/, 'oarfish'], [/\bcoelacanths?\b/, 'coelacanth'], [/\bmandarin ?(fish)?(es)?\b/, 'mandarinfish'], [/\bkois?\b/, 'lantern_koi'], [/\bmarlins?\b/, 'glasswing_marlin'], [/\brays?\b/, 'storm_ray'], [/\bleviathans?\b/, 'starlight_leviathan'], [/\bsovereigns?\b/, 'sunscale_sovereign']];
   const GOODS = [
+    { id: 'silk_gloves', kind: 'gear', word: /\bsilk\b/ }, { id: 'pearl_boots', kind: 'gear', word: /\bpearl\b/ }, { id: 'golden_creel', kind: 'gear', word: /\bgolden\b/ }, { id: 'starlight_cloak', kind: 'gear', word: /\bcloak\b/ },
     { id: 'oak_lantern', kind: 'prop', word: /\blanterns?\b|\blamps?\b/ }, { id: 'pier_bench', kind: 'prop', word: /\bbench(es)?\b/ }, { id: 'wooden_crate', kind: 'prop', word: /\bcrates?\b/ },
     { id: 'swift_tonic', kind: 'potion', word: /\btonics?\b|\bswift\b/ }, { id: 'tidal_elixir', kind: 'potion', word: /\belixirs?\b|\btidal\b|\bsurge\b/ }, { id: 'fast_fish', kind: 'potion', word: /\bpotions?\b|\bfast fish\b/ },
     { id: 'sun_hat', kind: 'gear', word: /\bsun ?hats?\b|\bwoven\b/ }, { id: 'mud_boots', kind: 'gear', word: /\bmud\b|\bskippers?\b/ }, { id: 'anglers_vest', kind: 'gear', word: /\bangler['’]?s? vest\b/ }, { id: 'quick_creel', kind: 'gear', word: /\bcreels?\b|\bquick ?-?draw\b/ },
@@ -48,7 +49,7 @@
       const lines = ids.map(id => ({ id, qty: Math.min(s.stacks[id] || 0, qty || Infinity) })).filter(l => l.qty > 0); if (!lines.length) return { why: 'nofish' };
       const list = lines.reduce((a, l) => a + Cozy.market.value(s, l.id, l.qty), 0); d = { side, item, lines, list, ask: list, limit: Math.floor(list * (1.1 + mood * .15 + liked)) };
     } else {
-      if (item === 'rod') return { why: 'bench' }; const g = good(item); if (!g || owns(s, g)) return { why: 'owned' }; if ((g.level || 1) > Cozy.levelForXp(s.xp)) return { why: 'level', g };
+      if (item === 'rod') return { why: 'bench' }; const g = good(item); if (!g || owns(s, g)) return { why: 'owned' }; if (!Cozy.bond.offered(s, g)) return { why: 'trust' }; if ((g.level || 1) > Cozy.levelForXp(s.xp)) return { why: 'level', g };
       const n = g.kind === 'gear' || g.kind === 'rod' ? 1 : Math.min(10, Math.max(1, qty || 1)); d = { side, item, qty: n, list: g.cost * n, ask: g.cost * n, limit: Math.ceil(g.cost * n * (.9 - mood * .12 - liked)) };
     }
     return { deal: { ...d, left: 3, what: '' , rounds: 0 } };
@@ -66,7 +67,7 @@
   const close = (s, d) => {
     if (d.side === 'sell') { if (d.lines.some(l => (s.stacks[l.id] || 0) < l.qty)) return 'nofish'; for (const l of d.lines) { s.stacks[l.id] -= l.qty; Cozy.market.add(s, l.id, l.qty); } s.gold = Cozy.addXp(s.gold, d.ask); }
     else { if (s.gold < d.ask) return 'poor'; const g = good(d.item); if (owns(s, g)) return 'owned'; if (g.kind === 'rod') { s.rods.push(d.item); s.rod = d.item; } else if (g.kind === 'gear') { Cozy.gear.gain(s, d.item); Cozy.gear.wear(s, d.item); } else if (g.kind === 'potion') s.potions[d.item] = (s.potions[d.item] || 0) + d.qty; else s.props[d.item] += d.qty; s.gold -= d.ask; }
-    s.npc.mara.talks++; return 'done';
+    s.npc.mara.talks++; Cozy.bond.trade(s, !d.rounds); return 'done';
   };
 
   // One player message in, one result out: {kind, say, deal}. Returns null when it isn't about trade.
@@ -76,10 +77,10 @@
     const r = intent || read(text, deal);
     if (r.side && !(deal && deal.side === r.side && deal.item === r.item && !r.qty)) {
       const have = s.stacks[r.item] || 0, o = open(s, r.side, r.item, r.qty || (r.half ? Math.ceil(have / 2) : 0));
-      if (o.why) return { kind: o.why, deal: null, say: o.why === 'bench' ? "I don't sell rods. You can make better ones at the workbench, just over there." : o.why === 'level' ? `The ${o.g.name} needs Fishing level ${o.g.level}. I'll keep one aside for you!` : o.why === 'owned' ? 'You already have that one, so save your money.' : "You don't have any of those with you right now. Come back when you've caught some!" };
+      if (o.why) return { kind: o.why, deal: null, say: o.why === 'trust' ? "Where did you hear about that? It isn't for sale. Some things I only offer to people I know well." : o.why === 'bench' ? "I don't sell rods. You can make better ones at the workbench, just over there." : o.why === 'level' ? `The ${o.g.name} needs Fishing level ${o.g.level}. I'll keep one aside for you!` : o.why === 'owned' ? 'You already have that one, so save your money.' : "You don't have any of those with you right now. Come back when you've caught some!" };
       deal = o.deal;
       if (!r.price) return { kind: 'open', deal, say: deal.side === 'sell' ? glutty(s, deal) + `I can give you ${G(deal.ask)} for ${label(deal)}. Does that work?` : `${label(deal)} ${deal.qty > 1 ? 'are' : 'is'} ${G(deal.ask)}. Would you like ${deal.qty > 1 ? 'them' : 'it'}?` };
-    } else if (!deal) return r.browse ? { kind: 'browse', deal: null, say: `I sell ${GOODS.map(g => good(g.id)).filter(g => !owns(s, g) && (g.level || 1) <= Cozy.levelForXp(s.xp) + 3 && g.cost <= Math.max(600, s.gold * 1.5)).slice(0, 5).map(g => `${g.name} for ${Cozy.short(g.cost)}`).join(', ')}. Tap Goods to see everything. And I buy any fish you catch.` } : null;
+    } else if (!deal) return r.browse ? { kind: 'browse', deal: null, say: `I sell ${GOODS.map(g => good(g.id)).filter(g => !owns(s, g) && Cozy.bond.offered(s, g) && (g.level || 1) <= Cozy.levelForXp(s.xp) + 3 && g.cost <= Math.max(600, s.gold * 1.5)).slice(0, 5).map(g => `${g.name} for ${Cozy.short(g.cost)}`).join(', ')}. Tap Goods to see everything. And I buy any fish you catch.` } : null;
     if (r.price) {
       const n = deal.side === 'sell' ? deal.lines.reduce((a, l) => a + l.qty, 0) : deal.qty, k = counter(deal, r.unit ? r.price * n : r.price);
       if (k === 'yes') return settle(s, deal);

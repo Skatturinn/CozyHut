@@ -22,7 +22,7 @@
   };
   const tick = () => {
     const s = S(), q = Cozy.quest.now(s, who), st = Cozy.quest.status(s, who), m = s.npc[who], deal = ctx[who].deal; aiBar(); { const p = $('log').lastElementChild; if (p?.className === 'wait' && Cozy.ai.saved && (Cozy.ai.state === 'loading') !== !p.firstElementChild) p.replaceWith(thinking()); else if (p?.className === 'wait' && Cozy.ai.state === 'loading' && Cozy.ai.saved) p.textContent = thinking().textContent; }
-    $('mode').textContent = `${Cozy.NPC[who].role}. Friendship ${m.friendship}/10`; $('job').hidden = !q || st === 'new';
+    $('mode').textContent = `${Cozy.bond.title(s, who)}. Friendship ${m.friendship}/10`; $('trust').style.width = Math.round((m.friendship + Cozy.bond.next(s, who) * (m.friendship < 10)) * 10) + '%'; $('job').hidden = !q || st === 'new';
     if (q && st !== 'new') { const [a, b] = Cozy.quest.progress(s, who), pay = Cozy.quest.payOf(s, who); $('job').textContent = `${Cozy.quest.goal(q)}${b > 1 ? `: ${a}/${b}` : ''}${pay ? `. ${full(pay)} gold${Cozy.quest.per(q)}` : ''}`; }
     $('deal').hidden = !deal;
     if (deal) { const g = deal.side === 'buy' && Cozy.trade.good(deal.item), pic = g ? (g.kind === 'rod' ? 'rod_' : '') + deal.item : deal.lines[0].id, diff = deal.ask - deal.list; if ($('dpic').dataset.k !== pic) { $('dpic').dataset.k = pic; $('dpic').innerHTML = Cozy.icon(pic); } $('dname').textContent = `${g ? 'Buy' : 'Sell'} ${Cozy.trade.label(deal)}`; $('dprice').textContent = `${full(deal.ask)} gold` + (diff ? ` (${diff > 0 ? '+' : ''}${full(diff)})` : ''); $('dmore').textContent = g ? 'Ask less' : 'Ask more'; $('dmore').disabled = deal.left <= 0 || busy[who]; $('dyes').disabled = busy[who] || (!!g && s.gold < deal.ask); }
@@ -45,12 +45,14 @@
   // Shows what the game just did, before the villager says anything about it.
   const effects = (to, r) => { if (!r) return; r.sys.forEach(t => add(to, 'sys', t)); if (r.sys.length) { Cozy.audio.play(r.done ? 'hot' : 'buy'); Cozy.scene.syncProps(); Cozy.save(S()); Cozy.hud.draw(); } if (r.done?.up) Cozy.celebrate(r.done.from, r.done.level); };
   // After a finished job, the villager mentions the next one.
+  // Trust gained, presents and private offers, said in the villager's own words.
+  const news = to => { const list = Cozy.bond.news(S(), to); for (const x of list) add(to, x.w, x.t); if (list.length) { Cozy.audio.play(list.length > 1 ? 'hot' : 'bonus'); Cozy.save(S()); Cozy.hud.draw(); if (to === who) feel('happy', 3200); } return list.length; };
   const next = (to, r) => { if (r?.done && Cozy.quest.status(S(), to) === 'new') add(to, 'npc', Cozy.quest.offer(S(), to)); };
 
   // `known` marks our own suggested lines, whose meaning needs no working out.
   const send = async (text, known) => {
     const s = S(), to = who, m = s.npc[to], c = ctx[to]; if (busy[to]) return;
-    add(to, 'me', text); m.talks++; if (m.talks % 4 === 0) m.friendship = Math.min(10, m.friendship + 1); busy[to] = true; draw();
+    add(to, 'me', text); m.talks++; if (m.talks % 4 === 0) Cozy.bond.chat(s, to); busy[to] = true; draw();
     const heard = Cozy.hearPlayer(s, to, text);
     // An amount and a price in words the rules can't pair up: let the model work out which is which before anything happens.
     const tricky = !known && (Cozy.brainLive() || (Cozy.ai.state === 'loading' && Cozy.ai.saved)) && (Cozy.quest.digits(text).match(/\d+/g) || []).length > 1 && !Cozy.quest.terms(text); let did = null;
@@ -60,16 +62,16 @@
     effects(to, did); if (Cozy.chatWith === to) draw();
     // Anything the game decided is said word for word, so numbers are always right. Free talk goes to the model.
     const r = did ? { reply: did.say, note: '' } : await Cozy.ask(to, text, t => { if (to === who && busy[to]) { const p = $('log').lastElementChild; if (p) { p.className = ''; p.textContent = t; $('log').scrollTop = $('log').scrollHeight; } feel('talk'); } }); busy[to] = false; if (S() !== s) return;
-    add(to, 'npc', r.reply); if (!did && Cozy.brainLive()) Cozy.ai.said(to, m.log[m.log.length - 1]); next(to, did); if (r.note && !m.notes.includes(r.note)) m.notes = [...m.notes, r.note].slice(-5);
+    add(to, 'npc', r.reply); if (!did && Cozy.brainLive()) Cozy.ai.said(to, m.log[m.log.length - 1]); news(to); next(to, did); if (r.note && !m.notes.includes(r.note)) m.notes = [...m.notes, r.note].slice(-5);
     Cozy.audio.play('talk'); Cozy.save(s); Cozy.emit('chat', { heard }); if (to === who) { feel(moodOf(did)); if (Cozy.chatWith) draw(); }
   };
   // The two buttons on an offer answer at once, without waiting for a reply.
-  const quick = (mine, text) => { if (!ctx.mara.deal || busy.mara) return; add('mara', 'me', mine); const r = Cozy.actions.run(S(), 'mara', text, ctx.mara); effects('mara', r); if (r) { add('mara', 'npc', r.say); feel(moodOf(r)); } Cozy.audio.play('talk'); draw(); };
+  const quick = (mine, text) => { if (!ctx.mara.deal || busy.mara) return; add('mara', 'me', mine); const r = Cozy.actions.run(S(), 'mara', text, ctx.mara); effects('mara', r); if (r) { add('mara', 'npc', r.say); feel(moodOf(r)); news('mara'); } Cozy.audio.play('talk'); draw(); };
   Cozy.chat = {
     draw, tick,
     open(id) {
       if (who !== id) { drafts[who] = $('msg').value; $('msg').value = drafts[id]; } who = id; Cozy.chatWith = id; shown = ''; const s = S(), m = s.npc[id];
-      if (!m.log.length) add(id, 'npc', Cozy.helloLine(id)); const ask = Cozy.quest.status(s, id) === 'new' ? Cozy.quest.offer(s, id) : ''; if (ask && !m.log.slice(-4).some(x => x.t === ask)) add(id, 'npc', ask);
+      if (!m.log.length) add(id, 'npc', Cozy.helloLine(id)); news(id); const ask = Cozy.quest.status(s, id) === 'new' ? Cozy.quest.offer(s, id) : ''; if (ask && !m.log.slice(-4).some(x => x.t === ask)) add(id, 'npc', ask);
       feel('happy', 1800); draw();
     },
     leave() { Cozy.chatWith = null; for (const k in ctx) ctx[k] = {}; },

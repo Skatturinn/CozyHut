@@ -125,7 +125,7 @@
   };
   const advanceClock = (s, ms) => {
     s.clock.min += ms / 1000 * MIN_PER_SEC; Cozy.market.recover(s, ms);
-    while (s.clock.min >= 1440) { s.clock.min -= 1440; s.clock.day++; }
+    while (s.clock.min >= 1440) { s.clock.min -= 1440; s.clock.day++; Cozy.quest?.newDay(s); }
   };
 
   const poolOf = id => POOLS.find(p => p.id === id), hasPool = (s, p) => p.ship ? s.up.ship >= p.ship : s.up.dock >= p.dock;
@@ -212,7 +212,7 @@
     sell(s, id) {
       const f = FISH.find(x => x.id === id), n = s.stacks[id] || 0;
       if (!f || !n) return 0;
-      const g = Cozy.market.value(s, id, n); Cozy.market.add(s, id, n); s.gold = Math.min(Cozy.MAX_XP, s.gold + g); s.stacks[id] = 0; return g;
+      const g = Cozy.market.value(s, id, n); Cozy.market.add(s, id, n); Cozy.bond.trade(s, true); s.gold = Math.min(Cozy.MAX_XP, s.gold + g); s.stacks[id] = 0; return g;
     },
     // Selling everything keeps the secret fish, so nobody loses one by accident.
     sellAll: s => FISH.filter(f => !f.secret).reduce((g, f) => g + act.sell(s, f.id), 0),
@@ -222,7 +222,7 @@
     rod(s, id) { const r = RODS.find(x => x.id === id); if (!r || (!s.rods.includes(id) && !act.pay(s, r))) return false; if (!s.rods.includes(id)) s.rods.push(id); s.rod = id; return true; },
     nextUpgrade: s => UPGRADES.find(u => s.up[u.kind] < u.to),
     upgrade(s, id) { const u = UPGRADES.find(x => x.id === id); if (!u || act.nextUpgrade(s) !== u || !act.pay(s, u)) return false; s.up[u.kind] = u.to; Cozy.pushEvent(s, `Player finished "${u.name}" at the workbench.`); return true; },
-    buyPotion(s, id, n = 1) { const p = POTIONS.find(x => x.id === id); return !!p && spend(s, p.cost * n) && ((s.potions[id] = (s.potions[id] || 0) + n), true); },
+    buyPotion(s, id, n = 1) { const p = POTIONS.find(x => x.id === id); return !!p && spend(s, p.cost * n) && ((s.potions[id] = (s.potions[id] || 0) + n), Cozy.bond.trade(s, true), true); },
     // Drinking starts the clock again; whatever was working before is replaced, never added to.
     drink(s, id, now = Date.now()) { const p = POTIONS.find(x => x.id === id); if (!p || !(s.potions[id] > 0)) return false; s.potions[id]--; s.buff = { id, expiresAt: now + p.mins * 60000 }; return true; },
     prop(s, id) { const p = PROPS.find(x => x.id === id); return !!p && spend(s, p.cost) && (s.props[id]++, true); },

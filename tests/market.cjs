@@ -1,5 +1,5 @@
 // Supply and demand, and the fresh start each new fish gives.
-const a = require('assert'); for (const f of ['format', 'fishing', 'market', 'gear', 'quests', 'haggle', 'actions', 'state', 'secretRules']) require('../game/core/' + f + '.js');
+const a = require('assert'); for (const f of ['format', 'fishing', 'market', 'gear', 'bond', 'quests', 'haggle', 'actions', 'state', 'secretRules']) require('../game/core/' + f + '.js');
 const C = Cozy, M = C.market, id = 'river_trout';
 let s = C.freshState(); s.stacks[id] = 1e6; a.equal(M.value(s, id, 10), 80); a.equal(M.value(s, id, 50), 400);
 const one = C.freshState(), two = C.freshState(); one.stacks[id] = two.stacks[id] = 600; const whole = C.act.sell(one, id); let bits = 0; for (let i = 0; i < 6; i++) { bits += M.value(two, id, 100); M.add(two, id, 100); } a(Math.abs(whole - bits) <= 6, 'selling in bits or at once pays the same');

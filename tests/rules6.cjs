@@ -1,4 +1,4 @@
-const a=require('assert');for(const f of['format','fishing','market','gear','quests','haggle','actions','state','secretRules'])require('../game/core/'+f+'.js');
+const a=require('assert');for(const f of['format','fishing','market','gear','bond','quests','haggle','actions','state','secretRules'])require('../game/core/'+f+'.js');
 const C=Cozy,F=id=>C.FISH.find(f=>f.id===id),at=(l,rod,id,hot)=>{const s=C.freshState();s.xp=C.xpForLevel(l);s.rod=rod;return C.catchMath(s,F(id),hot)},show=m=>Math.round(m.chance*100)+'% ('+(m.low===m.high?m.low:m.low+'-'+m.high)+'x)';
 {const g=C.freshState(),iv=(h)=>C.castMs(g,h);g.xp=C.xpForLevel(500);for(const r of C.RODS){g.rod=r.id;a.equal(iv(false),7000)}a.deepEqual(C.RODS.map(r=>r.mult),[1,1.25,1.5,2,3,10,25,100]);
 a.equal(iv(true),Math.floor(7000/1.15));for(const id of['sun_hat','anglers_vest','mud_boots','quick_creel'])a(C.gear.gain(g,id));a.equal(iv(false),4375);a.equal(iv(true),4000);

@@ -2,7 +2,7 @@
 {
   const KEY = 'cozy-arcane-fishing-v1';
   const MAX = 1e30;
-  const npc = () => ({ notes: [], friendship: 0, talks: 0, log: [], given: {}, goodwill: 0 });
+  const npc = () => ({ notes: [], trust: 0, friendship: 0, shown: 0, claimed: 0, talks: 0, log: [], given: {}, today: null });
   const fresh = () => ({
     v: 10, xp: 0, gold: 0,
     stacks: {}, caught: {},
@@ -57,12 +57,13 @@
     for (const k in s.npc) {
       const r = raw.npc?.[k] || {};
       s.npc[k] = {
-        notes: text(r.notes, 5), friendship: Math.min(10, num(r.friendship)), talks: num(r.talks),
+        notes: text(r.notes, 5), trust: num(r.trust, Cozy.bond.NEED[Math.min(10, Math.floor(num(r.friendship)))]), friendship: 0, shown: Math.min(10, Math.floor(num(r.shown, num(r.friendship)))), claimed: Math.min(10, Math.floor(num(r.claimed))), today: r.today?.day > 0 ? Object.fromEntries(['day', 'trade', 'gift', 'chat'].map(k => [k, num(r.today[k])])) : null, talks: num(r.talks),
         log: raw.v >= 3 && Array.isArray(r.log) ? r.log.filter(m => m && typeof m.t === 'string' && (['me', 'npc', 'sys'].includes(m.w))).slice(-20) : [],
-        given: Object.fromEntries(Cozy.FISH.map(f => [f.id, Math.floor(num(r.given?.[f.id]))]).filter(x => x[1])), goodwill: num(r.goodwill),
+        given: Object.fromEntries(Cozy.FISH.map(f => [f.id, Math.floor(num(r.given?.[f.id]))]).filter(x => x[1])),
       };
     }
-    for (const k in s.quests) { const r = raw.quests?.[k] || {}; s.quests[k] = { i: Math.min(Cozy.quest.QUESTS[k].length, Math.floor(num(r.i))), on: r.on === true, base: Math.floor(num(r.base)), given: Math.floor(num(r.given)), pay: Math.floor(num(r.pay)), left: num(r.left, 3), ...(num(r.n) ? { n: Math.min(5000, Math.floor(num(r.n))) } : {}) }; }
+    for (const k in s.npc) s.npc[k].friendship = Cozy.bond.level(s.npc[k].trust);
+    for (const k in s.quests) { const r = raw.quests?.[k] || {}; s.quests[k] = { i: Math.min(Cozy.quest.QUESTS[k].length, Math.floor(num(r.i))), on: r.on === true, base: Math.floor(num(r.base)), given: Math.floor(num(r.given)), pay: Math.floor(num(r.pay)), left: num(r.left, 3), rest: num(r.rest), ...(r.fav && Cozy.FISH.some(f => f.id === r.fav.item && !f.secret) ? { fav: { item: r.fav.item, n: Math.max(1, Math.floor(num(r.fav.n, 3))), k: Math.floor(num(r.fav.k)) } } : {}), ...(num(r.n) ? { n: Math.min(5000, Math.floor(num(r.n))) } : {}) }; }
     if (Array.isArray(raw.gear?.own)) { s.gear.own = [...new Set([...s.gear.own, ...raw.gear.own.filter(Cozy.gear.get)])]; for (const [k] of Cozy.gear.SLOTS) { const g = Cozy.gear.get(raw.gear.on?.[k]); if (g && g.slot === k && s.gear.own.includes(g.id)) s.gear.on[k] = g.id; else if (!raw.gear.on?.[k] && k !== 'hat' && k !== 'top') s.gear.on[k] = null; } }
     for (const p of Cozy.POTIONS) if (num(raw.potions?.[p.id])) s.potions[p.id] = Math.floor(num(raw.potions[p.id]));
     { const p = Cozy.POTIONS.find(x => x.id === raw.buff?.id), t = num(raw.buff?.expiresAt); if (p && t > Date.now()) s.buff = { id: p.id, expiresAt: Math.min(t, Date.now() + p.mins * 60000) }; }

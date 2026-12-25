@@ -1,4 +1,4 @@
-const a=require('assert');for(const f of['format','fishing','market','gear','quests','haggle','state','secretRules'])require('../game/core/'+f+'.js');
+const a=require('assert');for(const f of['format','fishing','market','gear','bond','quests','haggle','state','secretRules'])require('../game/core/'+f+'.js');
 const C=Cozy,Q=C.quest;let s,ctx,who;
 const start=(w,st={})=>{s=C.freshState();s.stacks=st;ctx={};who=w;console.log('\n==',w,JSON.stringify(st))};
 const say=t=>{const r=Q.respond(s,who,t,ctx);console.log('>',t,'\n    ',r?`[${r.kind}] ${r.say} ${r.sys.length?JSON.stringify(r.sys):''}`:'(chat/trade)','| trout',s.stacks.river_trout||0,'gold',s.gold,'| gray:',Q.suggest(s,who,ctx)[0]||'-');return r};

@@ -18,7 +18,14 @@
     { id: 'quick_creel', slot: 'bag', name: 'Quick-Draw Creel', cost: 5000, level: 25, speed: .25 },
     { id: 'moon_hat', slot: 'hat', name: 'Moonlit Hat', cost: 4000, level: 30, catch: .06, xp: .1, ripple: 400 },
     { id: 'sal_gloves', slot: 'gloves', name: "Sal's Old Gloves", from: 'sal', catch: .08, xp: .05 },
+    { id: 'captains_coat', slot: 'top', name: "Sal's Captain's Coat", from: 'sal', speed: .22, ripple: 500 },
+    { id: 'captains_hat', slot: 'hat', name: "Sal's Captain's Hat", from: 'sal', speed: .2, xp: .12, catch: .06 },
     { id: 'market_bag', slot: 'bag', name: "Mara's Market Bag", from: 'mara', sell: .12 },
+    // trust: the friendship with Mara it takes before she offers it at all
+    { id: 'silk_gloves', slot: 'gloves', name: 'Silk Gloves', cost: 4000, level: 20, trust: 3, catch: .1, xp: .06 },
+    { id: 'pearl_boots', slot: 'boots', name: 'Pearl Boots', cost: 30000, level: 40, trust: 7, speed: .2, walk: .5 },
+    { id: 'golden_creel', slot: 'bag', name: 'Golden Creel', cost: 120000, level: 60, trust: 9, speed: .4, sell: .08 },
+    { id: 'starlight_cloak', slot: 'top', name: 'Starlight Cloak', cost: 600000, level: 99, trust: 10, speed: .3, xp: .15, catch: .05 },
   ];
   const get = id => GEAR.find(g => g.id === id), KEYS = ['catch', 'speed', 'ripple', 'xp', 'sell', 'walk'];
   const bonus = s => { const b = Object.fromEntries(KEYS.map(k => [k, 0])); for (const id of Object.values(s.gear.on)) { const g = get(id); if (g) for (const k of KEYS) b[k] += g[k] || 0; } return b; };
