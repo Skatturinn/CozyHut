@@ -4,7 +4,7 @@
   const MAX = 1e30;
   const npc = () => ({ notes: [], friendship: 0, talks: 0, log: [], given: {}, goodwill: 0 });
   const fresh = () => ({
-    v: 9, xp: 0, gold: 0,
+    v: 10, xp: 0, gold: 0,
     stacks: {}, caught: {},
     rod: 'oak', rods: ['oak'],
     props: { oak_lantern: 0, pier_bench: 0, wooden_crate: 0 },
@@ -15,6 +15,7 @@
     npc: { sal: npc(), mara: npc() },
     quests: { sal: Cozy.quest.fresh(0), mara: Cozy.quest.fresh(0) },
     gear: Cozy.gear.fresh(),
+    market: {},                       // how many of each fish were sold lately, which lowers its price
     potions: {}, buff: null,          // buff: {id, expiresAt}, the potion working now and when it ends
     events: [],
     clock: { day: 1, min: 8 * 60 },
@@ -27,9 +28,9 @@
   const revive = raw => {
     const s = fresh();
     if (!raw || typeof raw !== 'object') return s;
-    // The level scale has changed three times. Older saves keep the level they had, and how far into it they were.
-    if (!(raw.v >= 9)) {
-      const v8 = raw.v >= 8 && Cozy.xpTableV8(), was = l => { if (v8) return v8[l]; const over = raw.v >= 6 ? Math.max(0, l - 20) / 8.8 : 0; return Math.floor(10 * Math.pow(l - 1, 2.5) * (1 + over * over / (1 + (l / 2500) ** 2))); };
+    // The level scale has changed a few times. Older saves keep the level they had, and how far into it they were.
+    if (!(raw.v >= 10)) {
+      const v8 = raw.v >= 8 && Cozy.oldTable(raw.v), was = l => { if (v8) return v8[l]; const over = raw.v >= 6 ? Math.max(0, l - 20) / 8.8 : 0; return Math.floor(10 * Math.pow(l - 1, 2.5) * (1 + over * over / (1 + (l / 2500) ** 2))); };
       const xp = num(raw.xp); let l = 1, b = Cozy.MAX_LEVEL; while (l < b) { const m = (l + b + 1) >> 1; if (was(m) <= xp) l = m; else b = m - 1; }
       const a = Cozy.xpForLevel(l), k = l < Cozy.MAX_LEVEL ? Math.min(.999, (xp - was(l)) / (was(l + 1) - was(l))) : 0; raw = { ...raw, xp: Math.ceil(a + (Cozy.xpForLevel(l + 1) - a) * k) };
     }
@@ -65,6 +66,8 @@
     if (Array.isArray(raw.gear?.own)) { s.gear.own = [...new Set([...s.gear.own, ...raw.gear.own.filter(Cozy.gear.get)])]; for (const [k] of Cozy.gear.SLOTS) { const g = Cozy.gear.get(raw.gear.on?.[k]); if (g && g.slot === k && s.gear.own.includes(g.id)) s.gear.on[k] = g.id; else if (!raw.gear.on?.[k] && k !== 'hat' && k !== 'top') s.gear.on[k] = null; } }
     for (const p of Cozy.POTIONS) if (num(raw.potions?.[p.id])) s.potions[p.id] = Math.floor(num(raw.potions[p.id]));
     { const p = Cozy.POTIONS.find(x => x.id === raw.buff?.id), t = num(raw.buff?.expiresAt); if (p && t > Date.now()) s.buff = { id: p.id, expiresAt: Math.min(t, Date.now() + p.mins * 60000) }; }
+    for (const f of Cozy.FISH) if (num(raw.market?.[f.id])) s.market[f.id] = Math.min(5000, num(raw.market[f.id]));
+    if (num(raw.savedAt)) Cozy.market.recover(s, Math.max(0, Date.now() - num(raw.savedAt)));
     s.events = text(raw.events, 5);
     s.clock = { day: Math.max(1, Math.floor(num(raw.clock?.day, 1))), min: num(raw.clock?.min, 480) % 1440 };
     s.force.time = ['day', 'midnight'].includes(raw.force?.time) ? raw.force.time : null;
@@ -77,7 +80,7 @@
     // v1 saves came from the first, much faster demo. The page asks whether to keep them.
     oldSave() { try { const r = JSON.parse(localStorage.getItem(KEY)); return r && r.v === 1 && r.xp > 0; } catch { return false; } },
     load() { try { return revive(JSON.parse(localStorage.getItem(KEY))); } catch { return fresh(); } },
-    save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } },
+    save(s) { try { localStorage.setItem(KEY, JSON.stringify({ ...s, savedAt: Date.now() })); return true; } catch { return false; } },
     pushEvent(s, line) { if (!s.events.includes(line)) s.events = [...s.events, line].slice(-5); },
   });
 }

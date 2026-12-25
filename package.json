@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node tests/rules3.cjs && node tests/rules4.cjs && node tests/rules5.cjs && node tests/rules6.cjs && node tests/deals.cjs"
+    "test": "node tests/rules3.cjs && node tests/rules4.cjs && node tests/rules5.cjs && node tests/rules6.cjs && node tests/deals.cjs && node tests/market.cjs"
   },
   "dependencies": {
     "@fontsource/fredoka": "5.3.1",

@@ -5,6 +5,7 @@
   const ACTIONS = ['accept_job', 'decline', 'ask_more_pay', 'give_fish', 'sell_fish', 'buy_item', 'haggle', 'accept_offer', 'report_done', 'ask_job_status', 'ask_what_you_sell'];
   const num = x => Number.isFinite(x) && x > 0 ? Math.min(1e12, Math.floor(x)) : 0;
   const plain = (a, deal) => {
+    a = { ...a, price_is_each: a.each === true || a.price_is_each === true };
     const f = Cozy.FISH.find(x => x.id === a.item), g = Cozy.trade.GOODS.find(x => x.id === a.item), q = a.all === true ? 'all my' : num(a.qty) || '', p = num(a.price), price = p ? (a.price_is_each ? ` at ${p} gold each` : ` for ${p} gold`) : '';
     switch (a.action) {
       case 'accept_job': return 'I accept';

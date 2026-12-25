@@ -12,11 +12,11 @@
   // req: level needed. mastery: level where the catch chance reaches 100%. base: chance at req.
   // over: extra fish per cast for each level past req, before the rod multiplies them.
   const FISH = [
-    { id: 'river_trout', pool: 'shoreline_pool', name: 'River Trout', req: 1, mastery: 30, base: 0.5, over: 0.1, xp: 25, sell: 8 },
-    { id: 'silver_perch', pool: 'shoreline_pool', name: 'Silver Perch', req: 12, mastery: 35, base: 0.48, over: 0.08, xp: 75, sell: 22 },
-    { id: 'salmon', pool: 'deep_current_pool', name: 'Salmon', req: 30, mastery: 58, base: 0.45, over: 0.07, xp: 200, sell: 65 },
-    { id: 'tuna', pool: 'deep_current_pool', name: 'Tuna', req: 50, mastery: 82, base: 0.42, over: 0.06, xp: 480, sell: 150 },
-    { id: 'swordfish', pool: 'shadow_trench_pool', name: 'Swordfish', req: 60, mastery: 95, base: 0.4, over: 0.055, xp: 900, sell: 300 },
+    { id: 'river_trout', pool: 'shoreline_pool', name: 'River Trout', req: 1, mastery: 50, base: 0.3, over: 0.1, xp: 25, sell: 8 },
+    { id: 'silver_perch', pool: 'shoreline_pool', name: 'Silver Perch', req: 12, mastery: 60, base: 0.3, over: 0.08, xp: 75, sell: 22 },
+    { id: 'salmon', pool: 'deep_current_pool', name: 'Salmon', req: 30, mastery: 75, base: 0.32, over: 0.07, xp: 200, sell: 65 },
+    { id: 'tuna', pool: 'deep_current_pool', name: 'Tuna', req: 50, mastery: 95, base: 0.34, over: 0.06, xp: 480, sell: 150 },
+    { id: 'swordfish', pool: 'shadow_trench_pool', name: 'Swordfish', req: 60, mastery: 105, base: 0.36, over: 0.055, xp: 900, sell: 300 },
     { id: 'shark', pool: 'shadow_trench_pool', name: 'Shark', req: 76, mastery: 115, base: 0.39, over: 0.05, xp: 2200, sell: 720 },
     { id: 'spectral_carp', pool: 'shadow_trench_pool', name: 'Spectral Carp', req: 60, mastery: 120, base: 0.35, over: 0.05, xp: 5000, sell: 1500, secret: true },
     { id: 'anglerfish', pool: 'ship_reef_pool', name: 'Deep-Sea Anglerfish', req: 99, mastery: 145, base: 0.38, over: 0.045, xp: 8500, sell: 2500 },
@@ -32,13 +32,13 @@
   // Rods are made at the Bench. need: fish used up in the making.
   const RODS = [
     { id: 'oak', name: 'Oak Rod', mult: 1, cost: 0, need: {} },
-    { id: 'copper', name: 'Copper Rod', mult: 1.25, cost: 250, need: { river_trout: 10 } },
-    { id: 'willow', name: 'Willow Rod', mult: 1.5, cost: 700, need: { river_trout: 40 } },
-    { id: 'ironwood', name: 'Ironwood Rod', mult: 2, cost: 1800, need: { silver_perch: 15 } },
-    { id: 'silver', name: 'Silver Rod', mult: 3, cost: 6000, need: { silver_perch: 60 } },
-    { id: 'gilded', name: 'Gilded Rod', mult: 10, cost: 15000, need: { salmon: 25 } },
-    { id: 'crystal', name: 'Crystal Rod', mult: 25, cost: 100000, need: { anglerfish: 10 } },
-    { id: 'arcane', name: 'Arcane Rod', mult: 100, cost: 250000, need: { glasswing_marlin: 10 } },
+    { id: 'copper', name: 'Copper Rod', mult: 1.25, level: 12, cost: 250, need: { river_trout: 10 } },
+    { id: 'willow', name: 'Willow Rod', mult: 1.5, level: 20, cost: 700, need: { river_trout: 40 } },
+    { id: 'ironwood', name: 'Ironwood Rod', mult: 2, level: 30, cost: 1800, need: { silver_perch: 15 } },
+    { id: 'silver', name: 'Silver Rod', mult: 3, level: 40, cost: 6000, need: { silver_perch: 60 } },
+    { id: 'gilded', name: 'Gilded Rod', mult: 10, level: 60, cost: 15000, need: { salmon: 25 } },
+    { id: 'crystal', name: 'Crystal Rod', mult: 25, level: 99, cost: 100000, need: { anglerfish: 10 } },
+    { id: 'arcane', name: 'Arcane Rod', mult: 100, level: 750, cost: 250000, need: { glasswing_marlin: 10 } },
   ];
   // Dock and ship upgrades, built in order. to: the level of the dock or ship once it's done.
   const UPGRADES = [
@@ -66,19 +66,14 @@
   const CHARM_TROUT = 10, MAX_LEVEL = 9999, TURN = Math.PI * 2;
 
   // ---- the level scale. Each pair is [level, XP from there to the next one]; levels between are filled in
-  // smoothly. They're set so that, with today's best rod and speed gear, a level takes about 2 minutes at 10,
-  // 6 at 50, 10 at 120, 20 at 1,000 and 40 near the top. A new rod makes levels fly for a while before it evens
-  // out again. Stronger items added later speed all of this up, so this table can stay as it is.
-  const STEPS = [[20, 2384], [30, 2.9e4], [40, 1.9e5], [50, 4.6e5], [76, 2.1e6], [98, 6.6e6], [120, 3.5e7], [160, 1.37e8], [250, 1.23e9], [500, 2e10], [750, 1e11], [1000, 9.3e11], [1500, 3.8e12], [2500, 1.5e13], [5000, 1.2e14], [9999, 1.2e15]];
-  // How much longer each level takes than in the first version of this table (v8 saves): the same at level 1,
-  // three times by level 10, easing back to one and a half near the top, where levels were already long.
-  const STRETCH = l => l < 10 ? 1 + 2 * (l - 1) / 9 : l <= 100 ? 3 : Math.max(1.5, 3 - 1.5 * Math.log(l / 100) / Math.log(50));
-  const table = stretch => { const XP_AT = [0, 0]; for (let l = 1, k = 0; l < MAX_LEVEL; l++) {
-    let need; if (l < 20) need = Math.floor(10 * l ** 2.5) - Math.floor(10 * (l - 1) ** 2.5);
-    else { while (l > STEPS[k + 1][0]) k++; const [a, x] = STEPS[k], [b, y] = STEPS[k + 1]; need = Math.round(x * (y / x) ** (Math.log(l / a) / Math.log(b / a))); }
-    XP_AT.push(XP_AT[l] + Math.round(need * stretch(l)));
-  } return XP_AT; };
-  const XP_AT = table(STRETCH), xpTableV8 = () => table(() => 1);
+  // smoothly. Set for about 60 hours to level 100 and 300 to the top, for someone who taps half the gold rings
+  // and buys rods and speed gear as they come. Levels take longer and longer up to 100, then quicker and quicker.
+  const STEPS = [[1, 316], [2, 917], [4, 964], [7, 1270], [12, 3600], [20, 18200], [32, 124000], [50, 965000], [75, 6.74e6], [99, 2.5e7], [140, 1.21e8], [220, 8.32e8], [400, 7.69e9], [750, 5.42e10], [1300, 2.34e11], [2500, 1.12e12], [5000, 4.71e12], [9999, 9.98e12]];
+  const fill = (steps, need = x => x) => { const at = [0, 0]; for (let l = 1, k = 0; l < MAX_LEVEL; l++) { while (l > steps[k + 1][0]) k++; const [a, x] = steps[k], [b, y] = steps[k + 1]; at.push(at[l] + Math.round(need(x * (y / x) ** (Math.log(l / a) / Math.log(b / a)), l))); } return at; };
+  const XP_AT = fill(STEPS);
+  // The scales of v8 and v9 saves, only for bringing those over at the same level.
+  const oldTable = v => fill([[1, 10], [20, 2384], [30, 2.9e4], [40, 1.9e5], [50, 4.6e5], [76, 2.1e6], [98, 6.6e6], [120, 3.5e7], [160, 1.37e8], [250, 1.23e9], [500, 2e10], [750, 1e11], [1000, 9.3e11], [1500, 3.8e12], [2500, 1.5e13], [5000, 1.2e14], [9999, 1.2e15]],
+    (x, l) => (l < 20 ? Math.floor(10 * l ** 2.5) - Math.floor(10 * (l - 1) ** 2.5) : Math.round(x)) * (v < 9 ? 1 : l < 10 ? 1 + 2 * (l - 1) / 9 : l <= 100 ? 3 : Math.max(1.5, 3 - 1.5 * Math.log(l / 100) / Math.log(50))));
   const xpForLevel = l => XP_AT[Math.max(1, Math.min(MAX_LEVEL, l))];
   const levelForXp = xp => { let a = 1, b = MAX_LEVEL; while (a < b) { const m = (a + b + 1) >> 1; if (XP_AT[m] <= xp) a = m; else b = m - 1; } return a; };
   const addXp = (cur, gain) => Math.min(Cozy.MAX_XP, cur + Math.max(0, Math.floor(gain)));
@@ -98,14 +93,15 @@
   // Two separate questions for every cast. Does it land? A chance that climbs in a straight line from
   // base (at req) to 100% (at mastery) and stays there.
   const successChance = (level, f) => level >= f.mastery ? 1 : f.base + (1 - f.base) * Math.max(0, level - f.req) / (f.mastery - f.req);
-  // And how many come up when it does? One at req. x counts how far past it you are (1 = level 11 for trout,
-  // which gives 2). The catch grows slowly up to there, then faster and faster, and steadily once x is large.
-  const baseQty = (level, f) => { const x = Math.max(0, level - f.req) * f.over; return 1 + 1.1 * x * x / (1 + x / 10); };
+  // And how many come up when it does? Always one for the first ten levels of a fish. After that x counts how far
+  // past it you are (1 gives 2 fish, at level 20 for trout) and the catch grows slowly, then faster and faster.
+  const baseQty = (level, f) => { const x = Math.max(0, level - f.req - 9) * f.over; return 1 + 1.1 * x * x / (1 + x / 10); };
   // Both together, with the parts kept so the screen can show them. Gear raises the chance until the fish
   // is mastered, and the size of the catch after that.
   const catchMath = (s, f, hot) => {
     const level = levelForXp(s.xp), mastered = level >= f.mastery, more = Cozy.gear.bonus(s).catch, chance = mastered ? 1 : Math.min(1, successChance(level, f) + more);
-    const parts = [['Level', baseQty(level, f)], ['Rod', RODS.find(r => r.id === s.rod).mult + (s.reel ? 2 : 0)]]; if (hot) parts.push(['Hot streak', 1.5]); if (mastered && more) parts.push(['Gear', 1 + more]);
+    // A strong rod means little on a fish you barely know: it reaches full strength halfway to mastery.
+    const known = Math.min(1, Math.max(0, level - f.req) / (f.mastery - f.req) * 2), rod = RODS.find(r => r.id === s.rod).mult + (s.reel ? 2 : 0), parts = [['Level', baseQty(level, f)], ['Rod', 1 + (rod - 1) * known]]; if (hot && level > 10) parts.push(['Hot streak', 1.5]); if (mastered && more) parts.push(['Gear', 1 + more]);
     const qty = parts.reduce((a, p) => a * p[1], 1), x = qty + 1e-9, low = Math.floor(x), high = x - low > 1e-6 ? low + 1 : low; return { mastered, chance, parts, qty, low, high, average: chance * qty };
   };
   // Whole fish are certain; the decimal part is the chance of one more.
@@ -128,7 +124,7 @@
     };
   };
   const advanceClock = (s, ms) => {
-    s.clock.min += ms / 1000 * MIN_PER_SEC;
+    s.clock.min += ms / 1000 * MIN_PER_SEC; Cozy.market.recover(s, ms);
     while (s.clock.min >= 1440) { s.clock.min -= 1440; s.clock.day++; }
   };
 
@@ -151,10 +147,11 @@
   const bestFish = (s, e, pool) => { const l = levelForXp(s.xp); return eligible(l, e, pool).pop() || FISH.filter(f => !f.secret && l >= f.req && hasPool(s, poolOf(f.pool))).pop(); };
   // Average XP from one cast in a pool, counting the ones that get away.
   const xpPerCast = (s, e, pool) => { const list = eligible(levelForXp(s.xp), e, pool); return list.reduce((t, f) => t + catchMath(s, f, false).average * f.xp, 0) / Math.max(1, list.length) * (1 + Cozy.gear.bonus(s).xp); };
-  // What's on the line. A ripple pull never misses, and counts double.
+  // What's on the line. A gold ring doubles your chance, and from level 20 it doubles the catch as well.
+  const RING_DOUBLES = 20;
   const roll = (s, hot, ripple, pool, rnd = Math.random) => {
     const fish = pickFish(s, env(s), pool, rnd); if (!fish) return { fish: null, qty: 0 };
-    const math = catchMath(s, fish, hot), landed = ripple || rnd() < math.chance; return { fish, math, qty: landed ? rollFishQuantity(math.qty, rnd) * (ripple ? 2 : 1) : 0 };
+    const math = catchMath(s, fish, hot), landed = rnd() < math.chance * (ripple ? 2 : 1); return { fish, math, qty: landed ? rollFishQuantity(math.qty, rnd) * (ripple && levelForXp(s.xp) >= RING_DOUBLES ? 2 : 1) : 0 };
   };
   const pull = (s, hot, ripple = false, pool = 'shoreline_pool', rnd = Math.random, plan = roll(s, hot, ripple, pool, rnd)) => {
     const { fish, qty, math } = plan, before = levelForXp(s.xp);
@@ -190,7 +187,7 @@
     if (q.cast >= q.castMax) { const r = pull(s, q.hot > 0, false, q.pool, rnd, q.plan); q.paused = q.rest = r.qty ? Math.min(1700, q.castMax * .26) : Math.min(850, q.castMax * .2); q.castMax = 0; out.push({ type: r.qty ? 'catch' : 'miss', ...r }); }
     if (q.ripple) { if ((q.ripple.left -= ms) <= 0) { q.ripple = null; out.push({ type: 'rippleGone' }); } }
     else if ((q.next -= ms) <= 0) {
-      q.next = (level < 40 ? 14000 : 6000) + rnd() * (level < 40 ? 10000 : 6000);
+      q.next = (level < 20 ? 20000 : level < 40 ? 14000 : 6000) + rnd() * (level < 40 ? 10000 : 6000);
       const life = RIPPLE_MS + (s.up.dock ? 700 : 0) + (level < 10 ? 800 : 0) + Cozy.gear.bonus(s).ripple;
       q.ripple = { left: life, life };
       out.push({ type: 'ripple' });
@@ -199,7 +196,7 @@
   };
   const tapRipple = (s, q, rnd = Math.random) => {
     if (!q.ripple) return [];
-    q.ripple = null; const got = pull(s, q.hot > 0, true, q.pool, rnd); if (!got.qty) return [];
+    q.ripple = null; const got = pull(s, q.hot > 0, true, q.pool, rnd); if (!got.qty) return got.fish ? [{ type: 'miss', bonus: true, ...got }] : [];
     const out = [{ type: 'catch', bonus: true, ...got }];
     if (q.hot <= 0) {
       q.streak = Math.min(100, q.streak + 34);
@@ -215,12 +212,12 @@
     sell(s, id) {
       const f = FISH.find(x => x.id === id), n = s.stacks[id] || 0;
       if (!f || !n) return 0;
-      const g = n * f.sell; s.gold = Math.min(Cozy.MAX_XP, s.gold + g); s.stacks[id] = 0; return g;
+      const g = Cozy.market.value(s, id, n); Cozy.market.add(s, id, n); s.gold = Math.min(Cozy.MAX_XP, s.gold + g); s.stacks[id] = 0; return g;
     },
     // Selling everything keeps the secret fish, so nobody loses one by accident.
     sellAll: s => FISH.filter(f => !f.secret).reduce((g, f) => g + act.sell(s, f.id), 0),
     // Can this rod or upgrade be paid for? Costs are gold plus fish, and both are used up.
-    canPay: (s, o) => s.gold >= o.cost && Object.entries(o.need).every(([id, n]) => (s.stacks[id] || 0) >= n),
+    canPay: (s, o) => s.gold >= o.cost && levelForXp(s.xp) >= (o.level || 1) && Object.entries(o.need).every(([id, n]) => (s.stacks[id] || 0) >= n),
     pay(s, o) { if (!act.canPay(s, o)) return false; s.gold -= o.cost; for (const id in o.need) s.stacks[id] -= o.need[id]; return true; },
     rod(s, id) { const r = RODS.find(x => x.id === id); if (!r || (!s.rods.includes(id) && !act.pay(s, r))) return false; if (!s.rods.includes(id)) s.rods.push(id); s.rod = id; return true; },
     nextUpgrade: s => UPGRADES.find(u => s.up[u.kind] < u.to),
@@ -244,6 +241,6 @@
       s.stacks.river_trout -= CHARM_TROUT; s.charm = { owned: true, on: true }; return true;
     },
   };
-  Object.assign(Cozy, { FISH, POOLS, RODS, UPGRADES, PLACES, PROPS, SPOTS, CHARM_TROUT, MAX_LEVEL, HOT_MS, xpForLevel, xpTableV8, levelForXp, addXp,
+  Object.assign(Cozy, { FISH, POOLS, RODS, UPGRADES, PLACES, PROPS, SPOTS, CHARM_TROUT, MAX_LEVEL, HOT_MS, xpForLevel, oldTable, levelForXp, addXp,
     BASE_CAST_MS, POTIONS, activePotion, speedMult, castMs, rollFishQuantity, successChance, baseQty, catchMath, xpPerCast, biteMs, env, eligible, canFish, bestFish, hasPool, poolOf, pickFish, pull, newSession, tick, tapRipple, stopFishing, act });
 }

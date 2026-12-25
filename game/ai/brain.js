@@ -56,12 +56,12 @@
   // Only asked when the game's own rules didn't recognise what the player typed, and it looks like a request.
   Cozy.understand = async (who, text, ctx) => {
     if (!Cozy.brainLive() || !/\d|\b(take|give|bring|sell|buy|want|need|pay|gold|price|deal|cheaper|job|done|finish(ed)?|accept)\b/i.test(text)) return [];
-    const out = await write(Cozy.intentMessages(Cozy.state, who, text, ctx), { max: 60, temperature: 0, ms: 5000, more: 4000 });
+    const out = await write(Cozy.intentMessages(Cozy.state, who, text, ctx), { max: 70, temperature: 0, ms: 5000, more: 4000 });
     try {
-      const a = JSON.parse(out.match(/\{[\s\S]*?\}/)[0]), said = text.toLowerCase(); if (!Cozy.actions.ACTIONS.includes(a.action)) return [];
+      const a = JSON.parse(out.match(/\{[\s\S]*?\}/)[0]), said = Cozy.quest.digits(text); if (!Cozy.actions.ACTIONS.includes(a.action)) return [];
       // Fish only change hands if the player really mentioned fish or a number.
       if (/give_fish|sell_fish/.test(a.action) && !/\d|fish|trout|perch|salmon|tuna|shark|carp|coelacanth|koi|marlin|ray|leviathan|sovereign|catch/.test(said)) return [];
-      if (a.qty && !said.includes(String(a.qty))) a.qty = 0; if (a.price && !said.includes(String(a.price))) a.price = 0;
+      const nums = said.match(/\d+/g) || []; if (a.qty && !nums.includes(String(a.qty))) a.qty = 0; if (a.price && !nums.includes(String(a.price))) a.price = 0;
       return [a];
     } catch { return []; }
   };

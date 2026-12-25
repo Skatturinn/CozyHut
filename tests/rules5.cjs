@@ -1,4 +1,4 @@
-const a=require('assert');for(const f of['format','fishing','gear','quests','haggle','actions','state','secretRules'])require('../game/core/'+f+'.js');
+const a=require('assert');for(const f of['format','fishing','market','gear','quests','haggle','actions','state','secretRules'])require('../game/core/'+f+'.js');
 const C=Cozy;let s,c;const P=(w,...l)=>{const r=C.actions.perform(s,w,l,c);console.log(l.map(x=>x.action).join('+'),'=>',r?r.kind+': '+r.say+' '+JSON.stringify(r.sys):null,'| trout',s.stacks.river_trout,'gold',s.gold);return r};
 s=C.freshState();s.stacks={river_trout:40};c={};
 P('sal',{action:'ask_more_pay',price:13,price_is_each:true});P('sal',{action:'give_fish',item:'river_trout',qty:3});P('sal',{action:'give_fish',qty:8,free:true});

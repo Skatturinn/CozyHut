@@ -1,5 +1,5 @@
 // The player's own deals: more fish, a price each or for the lot, with or without the fish in the bag.
-const a = require('assert'); for (const f of ['format', 'fishing', 'gear', 'quests', 'haggle', 'actions', 'state', 'secretRules']) require('../game/core/' + f + '.js');
+const a = require('assert'); for (const f of ['format', 'fishing', 'market', 'gear', 'quests', 'haggle', 'actions', 'state', 'secretRules']) require('../game/core/' + f + '.js');
 const C = Cozy, say = (s, who, t, c = {}) => C.actions.run(s, who, t, c), fresh = (n, on, who = 'sal') => { const s = C.freshState(); s.stacks.river_trout = n; if (on) C.quest.accept(s, who); return s; };
 const same = ['take 15 trout for 5 gold each', 'give 15 fish for 5 gold', 'how about 15 trout for 5 gold each?', '15 trout for 5 gold each', 'can i give you 15 fish for 5 gold each instead?', '15 fish at 5 gold a fish', '15 trout 5g each', 'I will bring you fifteen trout for five gold each', 'lets do 15 for 5 gold each', 'instead of 5 for 10 gold, how about 15 for 5 gold each', 'give 15 for 75', 'i have 15 trout, want them all for 75 gold?', '5 gold each for 15 trout'];
 for (const who of ['sal', 'mara']) for (const on of [0, 1]) for (const t of same) {

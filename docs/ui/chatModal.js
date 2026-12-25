@@ -49,8 +49,12 @@
   const send = async (text, known) => {
     const s = S(), to = who, m = s.npc[to], c = ctx[to]; if (busy[to]) return;
     add(to, 'me', text); m.talks++; if (m.talks % 4 === 0) m.friendship = Math.min(10, m.friendship + 1); busy[to] = true; draw();
-    const heard = Cozy.hearPlayer(s, to, text); let did = Cozy.actions.run(s, to, text, c);
-    if (!did && !known) { const acts = await Cozy.understand(to, text, c); if (S() !== s) { busy[to] = false; return; } did = Cozy.actions.perform(s, to, acts, c); }
+    const heard = Cozy.hearPlayer(s, to, text);
+    // An amount and a price in words the rules can't pair up: let the model work out which is which before anything happens.
+    const tricky = !known && Cozy.brainLive() && (Cozy.quest.digits(text).match(/\d+/g) || []).length > 1 && !Cozy.quest.terms(text); let did = null;
+    if (tricky) { const acts = await Cozy.understand(to, text, c); if (S() !== s) { busy[to] = false; return; } did = Cozy.actions.perform(s, to, acts, c); }
+    did ||= Cozy.actions.run(s, to, text, c);
+    if (!did && !known && !tricky) { const acts = await Cozy.understand(to, text, c); if (S() !== s) { busy[to] = false; return; } did = Cozy.actions.perform(s, to, acts, c); }
     effects(to, did); if (Cozy.chatWith === to) draw();
     // Anything the game decided is said word for word, so numbers are always right. Free talk goes to the model.
     const r = did ? { reply: did.say, note: '' } : await Cozy.ask(to, text, t => { if (to === who && busy[to]) { const p = $('log').lastElementChild; if (p) { p.textContent = t; $('log').scrollTop = $('log').scrollHeight; } feel('talk'); } }); busy[to] = false; if (S() !== s) return;

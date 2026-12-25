@@ -21,6 +21,8 @@
     const say = a.state === 'preview' ? 'Chat models only work on the GitHub page. Here, chat uses the scripted lines.' : a.state === 'unsupported' ? "This browser can't run chat models. Try Chrome." : a.state === 'loading' ? `${name}: ${a.warm ? 'almost ready' : `loading, ${Math.floor(a.pct)}%`}` : a.state === 'failed' ? `${name} didn't load. ${a.why}` : a.state === 'ready' ? `${name} is answering.${a.last?.slow ? ' The last reply took too long, so a scripted line was used.' : a.last ? ` Last reply: started after ${(a.last.first / 1000).toFixed(1)}s, done in ${(a.last.total / 1000).toFixed(1)}s, ${a.last.words} words.` : ' Talk to Sal or Mara to try it.'}` : 'Using the scripted lines. Each model downloads once, so use Wi-Fi.';
     return `<h3>Chat model</h3><p>${esc(say)}</p>` + (a.dtype ? `<div class="btns">${btn('Scripted', 'brain', '', !live && a.state !== 'failed', 'alt')}${Object.entries(a.MODELS).map(([k, m]) => btn(`${m.name}, ${gb(m)}`, 'brain', k, live && a.key === k, 'alt')).join('')}${btn('Delete downloads', 'wipe', '', false, 'alt')}</div>` : '');
   };
+  // What the whole pile sells for, per fish, next to the usual price when the market is full of them.
+  const pays = (s, f) => { const n = s.stacks[f.id] || 1, each = Cozy.market.value(s, f.id, n) / n, low = each < f.sell * .95; return `${each < 100 && low ? +each.toFixed(1) : full(Math.round(each))} gold each${low ? `, usually ${full(f.sell)}` : ''}`; };
   const big = n => n >= 1e9 ? short(n) : full(n), secs = ms => (ms / 1000).toFixed(1) + 's', clock = ms => { const t = Math.ceil(ms / 1000); return `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`; }, plus = x => `+${Math.round(x * 100)}%`;
   const potionNote = p => `${plus(p.speed)} cast speed for ${p.mins} minutes`, drinkBtn = p => btn('Drink', 'drink', p.id, false, 'alt');
   // What the skills screen knows about each skill. Only Fishing can be trained in this demo.
@@ -40,7 +42,7 @@
   const panels = {
     bag: ['Inventory', () => {
       const s = S(), slots = [];
-      for (const f of Cozy.FISH) if (s.stacks[f.id] > 0) slots.push({ k: f.id, n: s.stacks[f.id], name: f.name, note: `${full(s.stacks[f.id])} held. Mara pays ${full(f.sell)} gold each.` });
+      for (const f of Cozy.FISH) if (s.stacks[f.id] > 0) slots.push({ k: f.id, n: s.stacks[f.id], name: f.name, note: `${full(s.stacks[f.id])} held. Mara pays ${pays(s, f)}.` });
       for (const r of Cozy.RODS) if (s.rods.includes(r.id)) slots.push({ k: 'rod_' + r.id, name: r.name, on: s.rod === r.id, note: rodNote(r), act: s.rod === r.id ? '' : btn('Use', 'rod', r.id, false, 'alt') });
       if (s.charm.owned) slots.push({ k: 'charm', name: 'Cooked Trout Charm', on: s.charm.on, note: s.charm.on ? 'Tied to your line.' : 'Not tied on.', act: btn(s.charm.on ? 'Untie' : 'Tie on', 'charmToggle', '', false, 'alt') });
       if (s.reel) slots.push({ k: 'brass_reel', name: "Angler's Brass Reel", on: true, note: 'A gift from Old Sal. Adds 2x to any rod.' });
@@ -62,9 +64,9 @@
     // Overview: every skill as a tile with its level, and the total. Tapping one opens its details.
     skills: ['Skills', () => skill ? detail(skill) : `<div id="tiles">${SKILLS.map(([id, name, pic]) => `<button class="tile${id === 'fishing' ? '' : ' idle'}" data-act="skill" data-arg="${id}" aria-label="${name}, level ${levelOf(id)}">${icon(pic)}<strong>${full(levelOf(id))}</strong></button>`).join('')}</div><div class="total"><span>Total level</span><strong>${full(SKILLS.reduce((t, x) => t + levelOf(x[0]), 0))}</strong></div>`],
     shop: ["Mara's stall", () => {
-      const s = S(), have = Cozy.FISH.filter(f => s.stacks[f.id] > 0), sum = have.filter(f => !f.secret).reduce((a, f) => a + s.stacks[f.id] * f.sell, 0);
+      const s = S(), have = Cozy.FISH.filter(f => s.stacks[f.id] > 0), sum = have.filter(f => !f.secret).reduce((a, f) => a + Cozy.market.value(s, f.id, s.stacks[f.id]), 0);
       return btn('Talk to Mara and haggle', 'talk', 'mara', false, 'alt wide') + btn(sum ? `Sell all fish for ${short(sum)} gold` : 'Nothing to sell yet', 'sellAll', '', !sum, 'wide')
-        + have.map(f => item(f.id, `${f.name} x${short(s.stacks[f.id])}`, `${full(f.sell)} gold each`, btn('Sell', 'sell', f.id))).join('')
+        + have.map(f => item(f.id, `${f.name} x${short(s.stacks[f.id])}`, pays(s, f), btn(`${short(Cozy.market.value(s, f.id, s.stacks[f.id]))} g`, 'sell', f.id))).join('')
         + '<h3>Potions</h3>' + Cozy.POTIONS.map(p => item(p.id, p.name + (s.potions[p.id] ? ` x${s.potions[p.id]}` : ''), potionNote(p), (s.potions[p.id] ? drinkBtn(p) : '') + btn(short(p.cost) + ' g', 'potion', p.id, s.gold < p.cost))).join('')
         + '<h3>Gear</h3>' + Cozy.gear.GEAR.filter(g => g.cost && !s.gear.own.includes(g.id)).sort((a, b) => a.level - b.level).map(g => { const low = g.level > Cozy.levelForXp(s.xp); return item(g.id, g.name, Cozy.gear.words(g), btn(low ? `Lv ${g.level}` : short(g.cost) + ' g', 'gearBuy', g.id, low || s.gold < g.cost)); }).join('')
         + '<h3>Props</h3>' + Cozy.PROPS.map(p => item(p.id, p.name + (s.props[p.id] ? ` x${s.props[p.id]}` : ''), p.note, (s.props[p.id] ? btn('Place', 'place', p.id, false, 'alt') : '') + btn(p.cost + ' g', 'prop', p.id, s.gold < p.cost))).join('')
@@ -75,7 +77,7 @@
       const s = S(), tabs = `<div class="tabs" role="tablist">${[['rods', 'Rods'], ['build', 'Dock & Ship']].map(([k, n]) => `<button role="tab" aria-selected="${tab === k}" data-act="tab" data-arg="${k}">${n}</button>`).join('')}</div>`;
       if (tab === 'build') { const next = Cozy.act.nextUpgrade(s); return tabs + Cozy.UPGRADES.map(u => { const done = s.up[u.kind] >= u.to, now = u === next; return `<div class="it ${done || now ? '' : 'dim'}">${icon({ extend: 'pier', lanterns: 'oak_lantern', ship: 'boat1', hull: 'boat2', sails: 'boat3' }[u.id])}<div><b>${u.name}</b><small>${u.note}</small>${done ? '' : `<small class="cost">${price(u)}</small>`}</div><div class="acts">${done ? '<em>Built</em>' : now ? btn('Build', 'upgrade', u.id, !Cozy.act.canPay(s, u)) : '<em>Locked</em>'}</div></div>`; }).join(''); }
       const best = Cozy.bestFish(s, Cozy.env(s), Cozy.session.pool), n = s.stacks.river_trout || 0, c = s.charm;
-      return tabs + `<p class="how">${best.name}: ${sumUp(Cozy.catchMath(s, best, false))}</p>` + Cozy.RODS.map(r => { const own = s.rods.includes(r.id), on = s.rod === r.id; return `<div class="it rodrow">${icon('rod_' + r.id)}<div><b>${r.name}</b><small class="cost">${own ? (on ? 'In your hand' : 'You own this') : price(r)}</small></div><strong class="mult m${r.id}">${r.mult}x</strong><div class="acts">${on ? btn('In use', '', '', true) : own ? btn('Use', 'rod', r.id, false, 'alt') : btn('Craft', 'rod', r.id, !Cozy.act.canPay(s, r))}</div></div>`; }).join('')
+      return tabs + `<p class="how">${best.name}: ${sumUp(Cozy.catchMath(s, best, false))}</p>` + Cozy.RODS.map(r => { const own = s.rods.includes(r.id), on = s.rod === r.id; return `<div class="it rodrow">${icon('rod_' + r.id)}<div><b>${r.name}</b><small class="cost">${own ? (on ? 'In your hand' : 'You own this') : (Cozy.levelForXp(s.xp) < r.level ? `Level ${r.level}. ` : '') + price(r)}</small></div><strong class="mult m${r.id}">${r.mult}x</strong><div class="acts">${on ? btn('In use', '', '', true) : own ? btn('Use', 'rod', r.id, false, 'alt') : btn('Craft', 'rod', r.id, !Cozy.act.canPay(s, r))}</div></div>`; }).join('')
         + '<h3>Bait</h3>' + item('charm', 'Cooked Trout Charm', c.owned ? (c.on ? 'Tied to your line.' : 'Not tied on.') : `For fish that ignore normal hooks. Takes ${Cozy.CHARM_TROUT} River Trout (${short(n)}).`, c.owned ? btn(c.on ? 'Untie' : 'Tie on', 'charmToggle', '', false, 'alt') : btn('Cook', 'charm', '', n < Cozy.CHARM_TROUT));
     }],
     sail: ['Set sail', () => {

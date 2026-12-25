@@ -1,4 +1,4 @@
-const a=require('assert');for(const f of['format','fishing','gear','quests','haggle','state','secretRules'])require('../game/core/'+f+'.js');
+const a=require('assert');for(const f of['format','fishing','market','gear','quests','haggle','state','secretRules'])require('../game/core/'+f+'.js');
 const C=Cozy,Q=C.quest;let s,ctx,who;
 const start=(w,st={})=>{s=C.freshState();s.stacks=st;ctx={};who=w;console.log('\n==',w,JSON.stringify(st))};
 const say=t=>{const r=Q.respond(s,who,t,ctx);console.log('>',t,'\n    ',r?`[${r.kind}] ${r.say} ${r.sys.length?JSON.stringify(r.sys):''}`:'(chat/trade)','| trout',s.stacks.river_trout||0,'gold',s.gold,'| gray:',Q.suggest(s,who,ctx)[0]||'-');return r};
@@ -10,4 +10,4 @@ start('mara',{river_trout:30});say('sell my trout');say('I want to buy a lantern
 start('sal');s.quests.sal=Q.fresh(1);say('sure');say('all done');s.placed=[{item_id:'oak_lantern',spot:1}];say('The lantern is up by the dock!');
 start('mara',{});say('take 5 trout');say("i'd love to help");say("Take care!");
 a.deepEqual(C.revive(JSON.parse(JSON.stringify(s))).gear,s.gear);a.equal(C.revive({v:3,quests:{sal:{i:1,on:true}}}).quests.sal.on,true);
-s=C.freshState();s.xp=3000;s.gold=1000;for(const t of['how much is the rain jacket?','deal'] ){const r=C.trade.respond(s,t,ctx.d);ctx.d=r.deal;console.log(r.say)}console.log(C.trade.respond(s,'buy the river vest').say,C.trade.respond(s,'what do you sell?').say,C.gear.bonus(s),s.gear.on);
+s=C.freshState();s.xp=C.xpForLevel(15);s.gold=1000;for(const t of['how much is the rain jacket?','deal'] ){const r=C.trade.respond(s,t,ctx.d);ctx.d=r.deal;console.log(r.say)}console.log(C.trade.respond(s,'buy the river vest').say,C.trade.respond(s,'what do you sell?').say,C.gear.bonus(s),s.gear.on);
