@@ -5,35 +5,32 @@
     mara: { name: 'Mara', role: 'Shopkeeper', self: 'A warm, cheerful shopkeeper in her forties. Practical, generous and good at her job. She enjoys a friendly bit of haggling.', hello: ["Hi! Welcome to the stall. Buying or selling today?", "Good to see you! Did you catch anything I can buy?"], tips: ["You can always try to talk me into a better price.", "If you're saving up, make the Copper Rod at the workbench first. You'll bring in more fish with every catch.", "I buy every kind of fish, but when I have piles of one kind the price drops. Bring me a mix, or wait a while."] },
   };
   const pick = a => a[Math.floor(Math.random() * a.length)], other = who => who === 'sal' ? 'Mara' : 'Old Sal';
-  // Everything the small on-device model needs, in short plain lines. It does best with little to read.
-  const facts = (s, who) => {
-    const m = s.npc[who], e = Cozy.env(s), q = Cozy.quest.now(s, who), st = Cozy.quest.status(s, who), f = [`It is ${e.midnight ? 'around midnight' : e.night ? 'night' : e.hour < 12 ? 'morning' : 'afternoon'} and ${e.rain ? 'raining' : 'clear'}.`, `The player's fishing level is ${Cozy.levelForXp(s.xp)}.`];
-    if (!q) f.push('The player has done every job you had. You are very thankful.'); else { const [a, b] = Cozy.quest.progress(s, who), pay = q.pay ? ` You pay ${Cozy.quest.payOf(s, who)} gold${Cozy.quest.per(q)}.` : ''; f.push(st === 'new' ? `You would like to ask the player for help: "${q.ask}"${pay} They have not agreed yet.` : `The player is helping you: ${Cozy.quest.goal(q)}${b > 1 ? `, ${a} of ${b} so far` : ''}.${pay}`, `Why it matters to you: ${q.why}`); }
-    if (m.goodwill >= 30) f.push('The player gave you extra fish as a present. You are grateful.'); if (s.placed.length) f.push(`Nearby the player placed: ${[...new Set(s.placed.map(p => Cozy.PROPS.find(x => x.id === p.item_id).name))].join(', ')}.`);
-    { const g = Cozy.FISH.filter(x => s.market[x.id] && Cozy.market.glut(s, x.id) === 'lots').slice(-2).map(x => x.name); if (g.length) f.push(`The market is full of ${g.join(' and ')}, so the price is low for now.`); }
-    if (m.notes.length) f.push(`You remember: ${m.notes.join(' ')}`); if (s.events.length) f.push(`Lately: ${s.events.slice(-2).join(' ')}`); f.push(who === 'mara' ? 'You buy any fish and sell props and gear. Rods are made at the workbench. Sal is a retired fisherman who sits on the dock.' : 'Mara runs the shop, where fish and gear are bought and sold.'); f.push(...NPC[who].tips.map(t => `You know: ${t}`));
-    return f;
+  // What the on-device model reads comes in two parts. The head never changes, so it's read once and kept.
+  // Everything that does change goes in a short note in front of the player's words.
+  const personaHead = who => `You are ${NPC[who].name}, a character in a cozy fishing game. ${NPC[who].self} ${who === 'mara' ? 'You run the stall. You buy any fish and sell props, potions and gear. Rods are made at the workbench. Old Sal is a retired fisherman who sits on the dock.' : 'You sit on the dock. Mara runs the stall up the path, where fish and gear are bought and sold. Rods are made at the workbench.'}
+Things you know: ${NPC[who].tips.join(' ')}
+Talk like a normal, kind person having a real conversation. Answer what the player actually said, in one or two short sentences, and sometimes ask something back. Use simple words. No emoji, no actions, no riddles. Notes in [brackets] are facts for you, so never read them out. If the player talks about pay or a deal, stick to the amounts in the notes and never promise other gold or items. Always stay ${NPC[who].name}.`;
+  // `news` is what was said and done since the model last spoke, because deals are settled by the game's own rules.
+  const chatTurn = (s, who, text, news = []) => {
+    const m = s.npc[who], e = Cozy.env(s), q = Cozy.quest.now(s, who), st = Cozy.quest.status(s, who), f = [`${e.midnight ? 'midnight' : e.night ? 'night' : e.hour < 12 ? 'morning' : 'afternoon'}, ${e.rain ? 'raining' : 'clear'}`, `player's fishing level ${Cozy.levelForXp(s.xp)}`];
+    if (!q) f.push('the player has done every job you had'); else { const [a, b] = Cozy.quest.progress(s, who), pay = q.pay ? `, you pay ${Cozy.quest.payOf(s, who)} gold${Cozy.quest.per(q)}` : ''; f.push(st === 'new' ? `you want to ask for help: "${q.ask}"${pay}, not agreed yet` : `agreed job: ${Cozy.quest.goal(q)}${b > 1 ? `, ${a} of ${b} done` : st === 'ready' ? ', done' : ', not done yet'}${pay}`, `why: ${q.why}`); }
+    if (m.goodwill >= 30) f.push('the player gave you extra fish as a present'); if (m.notes.length) f.push(m.notes.slice(-3).join(' '));
+    { const g = Cozy.FISH.filter(x => s.market[x.id] && Cozy.market.glut(s, x.id) === 'lots').slice(-2).map(x => x.name); if (g.length) f.push(`the market is full of ${g.join(' and ')}, so the price is low for now`); }
+    return `[${f.join('; ')}]${news.length ? `\n[Just now:\n${news.slice(-6).map(x => `${x.w === 'me' ? 'Player' : x.w === 'npc' ? 'You' : 'Result'}: ${x.t}`).join('\n')}]` : ''}\n${text}`;
   };
-  const chatMessages = (s, who, text) => {
-    const past = s.npc[who].log.slice(-7, -1).filter(m => m.w !== 'sys').map(m => ({ role: m.w === 'me' ? 'user' : 'assistant', content: m.t })); while (past[0]?.role === 'assistant') past.shift();
-    const turns = []; for (const m of past) { const l = turns[turns.length - 1]; if (l?.role === m.role) l.content += ' ' + m.content; else turns.push({ ...m }); } if (turns[turns.length - 1]?.role === 'user') turns.pop();
-    return [{ role: 'system', content: `You are ${NPC[who].name}, a character in a cozy fishing game. ${NPC[who].self}\n\nWhat is true right now:\n- ${facts(s, who).join('\n- ')}\n\nTalk like a normal, kind person. Answer what the player said, in one or two short sentences. Use simple words. No emoji, no actions, no riddles. Never offer gold, items or new prices. Always stay ${NPC[who].name}.` }, ...turns, { role: 'user', content: text }];
-  };
-  const intentMessages = (s, who, text, ctx) => {
-    const q = Cozy.quest.now(s, who), st = Cozy.quest.status(s, who), say = o => JSON.stringify({ action: 'none', item: '', qty: 0, price: 0, each: false, free: false, ...o });
-    // Only what could be meant here, because every extra word makes a phone slower to answer.
-    const items = [...new Set([...Cozy.FISH.filter(f => !f.secret && (s.stacks[f.id] > 0 || f.id === q?.item || f.id === 'river_trout')).map(f => f.id), ...(who === 'mara' ? Cozy.trade.GOODS.filter(g => g.word.test(text.toLowerCase())).map(g => g.id) : [])])];
-    return [{ role: 'system', content: `Decide what a player in a fishing game wants. Answer with one line of JSON only.
+  // Working out what the player wants. Also a head that's read once, then one short line per message.
+  const say = o => JSON.stringify({ action: 'none', item: '', qty: 0, price: 0, each: false, free: false, ...o });
+  const readerHead = () => `Decide what a player in a fishing game wants. Answer with one line of JSON only.
 Actions: accept_job, decline, ask_more_pay, give_fish, sell_fish, buy_item, haggle, accept_offer, report_done, ask_job_status, ask_what_you_sell, none.
 qty is how many the player means. price is the gold they name; each is true when it's per fish, false for the whole lot. Leave them 0 if not said.
-Items: ${items.join(', ')}.
-Situation: ${st === 'new' ? `${NPC[who].name} asked: ${q.ask}` : q ? `The player is already doing a job: ${Cozy.quest.goal(q)}.` : 'No job.'}${ctx.deal ? ` An offer is open: ${Cozy.trade.label(ctx.deal)} for ${ctx.deal.ask} gold.` : ''}` },
-      { role: 'user', content: 'yeah alright i can grab those for ya' }, { role: 'assistant', content: say({ action: 'accept_job' }) },
-      { role: 'user', content: 'here u go 4 trouts, dont worry about paying' }, { role: 'assistant', content: say({ action: 'give_fish', item: 'river_trout', qty: 4, free: true }) },
-      { role: 'user', content: 'id do 12 of em if u gimme 6 a pop' }, { role: 'assistant', content: say({ action: 'give_fish', item: q?.type === 'give' ? q.item : 'river_trout', qty: 12, price: 6, each: true }) },
-      { role: 'user', content: 'nice day today' }, { role: 'assistant', content: say({}) },
-      { role: 'user', content: text }];
-  };
+Items: ${[...Cozy.FISH, ...Cozy.trade.GOODS].map(x => x.id).join(', ')}.
+Examples:
+yeah alright i can grab those for ya => ${say({ action: 'accept_job' })}
+here u go 4 trouts, dont worry about paying => ${say({ action: 'give_fish', item: 'river_trout', qty: 4, free: true })}
+id do 12 of em if u gimme 6 a pop => ${say({ action: 'give_fish', item: 'river_trout', qty: 12, price: 6, each: true })}
+hmm make it 90 and im in => ${say({ action: 'ask_more_pay', price: 90 })}
+nice day today => ${say({})}`;
+  const readerTurn = (s, who, text, ctx) => { const q = Cozy.quest.now(s, who), st = Cozy.quest.status(s, who); return `Situation: ${st === 'new' ? `${NPC[who].name} asked: ${q.ask}` : q ? `the player agreed to a job: ${Cozy.quest.goal(q)}.` : 'no job.'}${q?.item ? ` "em" and "them" mean ${q.item}.` : ''}${ctx.deal ? ` An offer is open: ${Cozy.trade.label(ctx.deal)} for ${ctx.deal.ask} gold.` : ''}\nPlayer: ${text}`; };
 
   // Simple fact spotting, used with the scripted lines.
   const spotNote = t => {
@@ -59,5 +56,5 @@ Situation: ${st === 'new' ? `${NPC[who].name} asked: ${q.ask}` : q ? `The player
     if (who === 'sal' && /\b(sell|buy|price|shop|rod)\b/.test(t)) return say("Mara handles all of that at her stall, just up the path.");
     return say(st === 'new' ? `That's nice! By the way, could you help me with something? ${Cozy.quest.offer(s, who)}` : st === 'ready' ? (q.type === 'give' ? `By the way, did you bring the fish? You can just hand them to me.` : 'By the way, how did that job go?') : pick(["I see! Tell me more.", "That makes sense. What are you planning to do next?", "Nice! How's the fishing going today?"]));
   };
-  Object.assign(Cozy, { NPC, chatMessages, intentMessages, fallback, helloLine: who => pick(NPC[who].hello) });
+  Object.assign(Cozy, { NPC, personaHead, chatTurn, readerHead, readerTurn, fallback, helloLine: who => pick(NPC[who].hello) });
 }

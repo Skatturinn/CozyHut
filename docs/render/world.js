@@ -313,7 +313,7 @@ Cozy.makeWorld = () => {
     step++; if (step < 3) R.setPixelRatio(Math.min(step === 1 ? 1.5 : 1.1, devicePixelRatio || 1)); else { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   };
   let last = 0; const frame = now => {
-    requestAnimationFrame(frame); pace(now - last); const ms = Math.min(now - last, 250) || 16; last = now; const t = now / 1000, e = Cozy.env(Cozy.state);
+    requestAnimationFrame(frame); const easy = Cozy.ai?.busy > 0 && Cozy.panelOpen() === 'talk'; if (easy && now - last < 120) return; if (!easy) pace(now - last); const ms = Math.min(now - last, 250) || 16; last = now; const t = now / 1000, e = Cozy.env(Cozy.state);
     for (const ev of Cozy.tick(Cozy.state, Cozy.session, ms)) Cozy.emit(ev.type, ev);
     wu.t.value = t % 1000; wu.spec.value = v.spec; move(ms); pose(t, ms); light(e, t, ms); look(ms); me.updateWorldMatrix(true, true); gear(t, ms); bits(t, ms);
     const p = screen(tmp2.set(me.position.x, me.position.y + 2.2, me.position.z)); pop.update(ms, p.x, p.y - (tally.on ? 52 : 0)); tally.update(ms, () => { const c = screen(tmp2.set(me.position.x + .1, me.position.y + 2.15, me.position.z)); return { x: c.x, y: c.y }; }); $bite.hidden = v.act !== 'bite' || !v.sure || !Cozy.session.on; if (!$bite.hidden) $bite.style.transform = `translate(${p.x + 4}px,${p.y + 6}px) translate(-50%,-100%)`;

@@ -16,4 +16,4 @@ Pages is set to serve `docs/` from the `main` branch, so building and pushing up
 
 ## Chat models
 
-Villagers use scripted lines until a model is loaded. In the game, **Test > Chat model** switches between Qwen3.5 0.8B, Qwen3.5 2B and Gemma 4 E2B. They download once from Hugging Face, then run on the player's own device (WebGPU is needed). Nothing typed is sent to a server.
+Villagers use scripted lines until a model is loaded. In the game, **Test > Chat model** switches between Qwen3.5 0.8B, Qwen3.5 2B and, on computers only, Gemma 4 E2B. They download once from Hugging Face, then run on the player's own device (WebGPU is needed). Nothing typed is sent to a server.

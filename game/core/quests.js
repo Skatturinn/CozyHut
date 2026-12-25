@@ -153,7 +153,12 @@
     const [a, b] = progress(s, who), report = it.done || /\b(done|finished|complete|completed|ready|it's up|is up|placed|built|rebuilt|fixed|caught|did it|got them|reward|have your reel)\b/.test(t);
     if (report && q.type !== 'give' && a >= b) { const sys = [], done = finish(s, who, sys); return { kind: 'done', say: done.q.thanks, sys, done, happy: true }; }
     if ((report && !asks && !id && a < b) || /\b(how many|how much more|still need|remind|about the (mission|job)|your mission|what was i)\b/.test(t)) return say('status', q.type === 'give' ? `I still need ${b - a} ${small(q.item)}, and I'm paying ${G(payOf(s, who))} each.` : `${goal(q)}${b > 1 ? `, you're at ${a} of ${b}` : ''}. ${a >= b ? 'Looks like you did it!' : "Take your time, there's no rush."}`);
-    if (r.price && /\b(pay|job|mission)\b/.test(t) && !sellish) return say('status', `We already agreed on ${G(payOf(s, who))}${per(q)}, but I'm happy to talk about it on the next job.`);
+    // changing the price after shaking on it: still open to talk, within the same limits
+    const raise = !r.price && /\b(pay (me )?more|more (gold|money|pay)|raise|a bit more|higher)\b/.test(t);
+    if (q.pay && (r.price || raise) && !sellish && !named && !r.side?.startsWith('buy') && !Cozy.trade.goodIn(t)) {
+      const was = payOf(s, who), k = bargain(s, who, r.price), p = G(payOf(s, who)) + per(q);
+      return say(k === 'raise' ? 'agree' : k, k === 'yes' ? (r.price < was ? `You'd do it for less? You're kind, but ${p} is what we agreed and I'm happy to pay it.` : `${p} is what we agreed, so you're all set.`) : k === 'raise' ? `Alright, ${p} it is. You drive a hard bargain!` : k === 'final' ? `${p} is really the most I can pay. I hope that's still okay.` : `That's more than I can manage, but I can stretch to ${p}.`, { happy: k === 'raise' });
+    }
     return null;
   };
 

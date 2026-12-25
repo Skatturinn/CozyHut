@@ -152,3 +152,6 @@ h3+.it,.it:first-child{border-top:0}.it img{width:46px;height:46px;object-fit:co
 .gs u{position:absolute;top:2px;right:6px;text-decoration:none;font-size:12.5px;font-weight:600;color:var(--leaf2)}
 .speed{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;justify-content:center;margin-bottom:10px;padding:5px 12px;border-radius:14px;background:#dff0d2;color:#2c4a1c;text-align:center}.speed b{font-size:20px}.speed small{font-size:14px}
 .mwillow{background:#7c8a34}.msilver{background:#7b8b9b}.mcrystal{background:#2f86bd}
+
+/* a villager thinking */
+#log .wait{color:var(--soft)}#log .wait i{display:inline-block;width:8px;height:8px;margin:0 3px;border-radius:50%;background:currentColor;animation:think 1.1s infinite ease-in-out}#log .wait i:nth-child(2){animation-delay:.15s}#log .wait i:nth-child(3){animation-delay:.3s}@keyframes think{0%,60%,100%{transform:none;opacity:.45}30%{transform:translateY(-5px);opacity:1}}

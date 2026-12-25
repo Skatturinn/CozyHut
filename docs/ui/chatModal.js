@@ -21,7 +21,7 @@
     return [...new Set(out)];
   };
   const tick = () => {
-    const s = S(), q = Cozy.quest.now(s, who), st = Cozy.quest.status(s, who), m = s.npc[who], deal = ctx[who].deal; aiBar();
+    const s = S(), q = Cozy.quest.now(s, who), st = Cozy.quest.status(s, who), m = s.npc[who], deal = ctx[who].deal; aiBar(); { const p = $('log').lastElementChild; if (p?.className === 'wait' && Cozy.ai.saved && (Cozy.ai.state === 'loading') !== !p.firstElementChild) p.replaceWith(thinking()); else if (p?.className === 'wait' && Cozy.ai.state === 'loading' && Cozy.ai.saved) p.textContent = thinking().textContent; }
     $('mode').textContent = `${Cozy.NPC[who].role}. Friendship ${m.friendship}/10`; $('job').hidden = !q || st === 'new';
     if (q && st !== 'new') { const [a, b] = Cozy.quest.progress(s, who), pay = Cozy.quest.payOf(s, who); $('job').textContent = `${Cozy.quest.goal(q)}${b > 1 ? `: ${a}/${b}` : ''}${pay ? `. ${full(pay)} gold${Cozy.quest.per(q)}` : ''}`; }
     $('deal').hidden = !deal;
@@ -32,11 +32,13 @@
   // The one-time download of the on-device model, offered inside the chat.
   const aiBar = () => {
     const a = Cozy.ai, on = ['offer', 'loading', 'failed'].includes(a.state); $('ai').hidden = !on; if (!on) return; const mb = a.size >= 1e9 ? (a.size / 1e9).toFixed(1) + ' GB' : Math.round(a.size / 1e6) + ' MB';
-    $('aitext').textContent = a.state === 'offer' ? `Make chats smarter with a free one-time download (${mb}, Wi-Fi is best). It stays on this device and works offline.` : a.state === 'failed' ? "The download didn't finish, or this device couldn't run it. Basic chat still works." : a.warm ? 'Almost ready' : `Downloading: ${Math.floor(a.pct)}% of ${mb}. You can keep playing.`;
+    $('aitext').textContent = a.state === 'offer' ? `Make chats smarter with a free one-time download (${mb}, Wi-Fi is best). It stays on this device and works offline.` : a.state === 'failed' ? "The download didn't finish, or this device couldn't run it. Basic chat still works." : a.saved ? (a.warm ? 'Waking up, almost there' : `Waking up: ${Math.floor(a.pct)}%`) : a.warm ? 'Almost ready' : `Downloading: ${Math.floor(a.pct)}% of ${mb}. You can keep playing.`;
     $('aigo').hidden = a.state === 'loading'; $('aigo').textContent = a.state === 'failed' ? 'Try again' : 'Download'; $('aibar').hidden = a.state !== 'loading'; $('aibar').firstElementChild.style.width = (a.warm ? 100 : a.pct) + '%';
   };
+  // Shown while a villager works on an answer: three moving dots, or how far along a model is that's still waking up.
+  const thinking = () => { const p = line({ w: 'npc', t: '' }), a = Cozy.ai; p.className = 'wait'; if (a.state === 'loading' && a.saved) p.textContent = a.warm ? 'Waking up, almost there' : `Waking up, ${Math.floor(a.pct)}%`; else p.append(...[0, 1, 2].map(() => document.createElement('i'))); return p; };
   const draw = () => {
-    const log = $('log'); log.replaceChildren(...S().npc[who].log.map(line)); if (busy[who]) log.append(line({ w: 'npc', t: '...' }));
+    const log = $('log'); log.replaceChildren(...S().npc[who].log.map(line)); if (busy[who]) log.append(thinking());
     $('cname').textContent = Cozy.NPC[who].name; $('frame').className = who; $('browse').hidden = who === 'sal' && !S().up.ship; $('browse').textContent = who === 'sal' ? 'Set Sail' : 'Goods'; $('send').disabled = busy[who]; face(); tick(); log.scrollTop = log.scrollHeight;
   };
   const moodOf = r => !r ? 'talk' : r.happy ? 'happy' : ({ silly: 'wow', final: 'sad', nofish: 'sad', poor: 'sad', empty: 'sad' })[r.kind] || 'talk';
@@ -51,14 +53,14 @@
     add(to, 'me', text); m.talks++; if (m.talks % 4 === 0) m.friendship = Math.min(10, m.friendship + 1); busy[to] = true; draw();
     const heard = Cozy.hearPlayer(s, to, text);
     // An amount and a price in words the rules can't pair up: let the model work out which is which before anything happens.
-    const tricky = !known && Cozy.brainLive() && (Cozy.quest.digits(text).match(/\d+/g) || []).length > 1 && !Cozy.quest.terms(text); let did = null;
-    if (tricky) { const acts = await Cozy.understand(to, text, c); if (S() !== s) { busy[to] = false; return; } did = Cozy.actions.perform(s, to, acts, c); }
+    const tricky = !known && (Cozy.brainLive() || (Cozy.ai.state === 'loading' && Cozy.ai.saved)) && (Cozy.quest.digits(text).match(/\d+/g) || []).length > 1 && !Cozy.quest.terms(text); let did = null;
+    if (tricky && await Cozy.ai.whenReady()) { const acts = await Cozy.understand(to, text, c); if (S() !== s) { busy[to] = false; return; } did = Cozy.actions.perform(s, to, acts, c); }
     did ||= Cozy.actions.run(s, to, text, c);
     if (!did && !known && !tricky) { const acts = await Cozy.understand(to, text, c); if (S() !== s) { busy[to] = false; return; } did = Cozy.actions.perform(s, to, acts, c); }
     effects(to, did); if (Cozy.chatWith === to) draw();
     // Anything the game decided is said word for word, so numbers are always right. Free talk goes to the model.
-    const r = did ? { reply: did.say, note: '' } : await Cozy.ask(to, text, t => { if (to === who && busy[to]) { const p = $('log').lastElementChild; if (p) { p.textContent = t; $('log').scrollTop = $('log').scrollHeight; } feel('talk'); } }); busy[to] = false; if (S() !== s) return;
-    add(to, 'npc', r.reply); next(to, did); if (r.note && !m.notes.includes(r.note)) m.notes = [...m.notes, r.note].slice(-5);
+    const r = did ? { reply: did.say, note: '' } : await Cozy.ask(to, text, t => { if (to === who && busy[to]) { const p = $('log').lastElementChild; if (p) { p.className = ''; p.textContent = t; $('log').scrollTop = $('log').scrollHeight; } feel('talk'); } }); busy[to] = false; if (S() !== s) return;
+    add(to, 'npc', r.reply); if (!did && Cozy.brainLive()) Cozy.ai.said(to, m.log[m.log.length - 1]); next(to, did); if (r.note && !m.notes.includes(r.note)) m.notes = [...m.notes, r.note].slice(-5);
     Cozy.audio.play('talk'); Cozy.save(s); Cozy.emit('chat', { heard }); if (to === who) { feel(moodOf(did)); if (Cozy.chatWith) draw(); }
   };
   // The two buttons on an offer answer at once, without waiting for a reply.
