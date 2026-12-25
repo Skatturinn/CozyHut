@@ -1,0 +1,126 @@
+// Missions and giving. Everything happens by talking: take a job, ask for better pay, hand over fish, report back.
+// Each job has an offered pay and a hidden most-they'd-pay. Code decides; the chat model only words the result.
+{
+  const F = id => Cozy.FISH.find(f => f.id === id), G = n => `${Cozy.full(n)} gold`, small = id => F(id).name.split(' ').pop().toLowerCase();
+  // give: pay and max are per fish. Other types: pay and max are for the whole job.
+  const QUESTS = {
+    sal: [
+      { title: 'Breakfast for Sal', type: 'give', item: 'river_trout', n: 5, pay: 10, max: 14, xp: 60, gear: 'grip_gloves', ask: "I skipped breakfast. Could you catch me five trout?", why: 'His knees are bad, so he can no longer fish for himself.', thanks: "Now that's a proper breakfast! Take these gloves too, they'll help you hold on to the slippery ones." },
+      { title: 'A light for the dock', type: 'place', item: 'oak_lantern', pay: 150, max: 200, xp: 200, ask: "It gets really dark out here at night. Could you put an oak lantern near the dock? Mara sells them.", why: 'He walks home after dark and nearly tripped last week.', report: 'The lantern is up by the dock!', thanks: 'That is so much better. Now I can see where I am going.' },
+      { title: 'Silver in the sun', type: 'catch', item: 'silver_perch', n: 5, pay: 200, max: 280, xp: 800, ask: "Have you tried for Silver Perch yet? You need level 12, and they live right here by the shore. Could you catch five to practice?", why: 'He wants to see the player get better.', report: 'I caught five perch!', thanks: 'Five perch! You are getting good at this.' },
+      { title: 'The pale fish', type: 'reel', pay: 0, max: 0, xp: 0, ask: "I once saw a pale, glowing fish in the deep water off the tip of the dock, around midnight in the rain. It ignored my normal bait. Maybe it wants something cooked. Could you try to catch one and tell me about it?", why: 'He has wondered about that fish for years and never caught it.', report: 'I have your reel now, thank you!', thanks: 'You really did it. I am so glad you have my reel now.' },
+      { title: 'One more voyage', type: 'ship', pay: 5000, max: 7000, xp: 40000, ask: "My old ship has been sitting on the bottom for years. If you ever repair her at the workbench, I'd love to take you out to sea.", why: 'He misses sailing more than anything.', report: 'Your ship is fixed!', thanks: 'Look at her! Come and talk to me whenever you want to set sail.' },
+    ],
+    mara: [
+      { title: 'Stock the stall', type: 'give', item: 'river_trout', n: 8, pay: 12, max: 17, xp: 100, gear: 'satchel', ask: "I'm nearly out of trout and I have orders to fill. Could you bring me eight?", why: 'She has regular customers coming and an almost empty stall.', thanks: "Perfect, that saves my day! Have this satchel too, you'll need something to carry all that fish." },
+      { title: 'A place to sit', type: 'place', item: 'pier_bench', pay: 160, max: 220, xp: 200, ask: "People keep asking me for somewhere to sit. Could you set up a pier bench around here?", why: 'Older customers get tired while they wait.', report: 'The bench is ready!', thanks: 'That looks lovely. People will use it every day.' },
+      { title: 'Perch order', type: 'give', item: 'silver_perch', n: 10, pay: 34, max: 46, xp: 1200, ask: "A restaurant wants ten Silver Perch from me. Could you catch them? They bite by the shore once you're level 12.", why: 'It is her first order from a restaurant and she is excited.', thanks: 'All ten, and so fresh! The restaurant will be happy.' },
+      { title: 'Fix the dock', type: 'dock', pay: 300, max: 450, xp: 2500, ask: "That old dock is too short and falling apart. You can extend it at the workbench. Would you do that for us?", why: 'Deliveries by boat stopped because the dock is unsafe.', report: 'The dock is longer now!', thanks: 'It looks wonderful! Boats can stop here again.' },
+      { title: 'The big order', type: 'give', item: 'tuna', n: 5, pay: 230, max: 320, xp: 9000, ask: "A big restaurant wants five Tuna. They live in the Deep Current off the longer pier, from level 50. Interested?", why: 'It is her biggest order yet.', thanks: 'Five whole Tuna! You earned every coin.' },
+    ],
+  };
+  const fresh = i => ({ i, on: false, base: 0, given: 0, pay: 0, left: 3 });
+  const now = (s, who) => QUESTS[who][s.quests[who].i] || null, payOf = (s, who) => s.quests[who].pay || now(s, who)?.pay || 0;
+  const per = q => q.type === 'give' ? ' each' : '';
+  const offer = (s, who) => { const q = now(s, who); return q.ask + (q.pay ? ` I can pay ${G(payOf(s, who))}${per(q)}.` : ''); };
+  const progress = (s, who) => {
+    const q = now(s, who), m = s.quests[who]; if (!q) return null;
+    if (q.type === 'give') return [m.given, q.n];
+    if (q.type === 'catch') return [Math.min(q.n, (s.caught[q.item] || 0) - m.base), q.n];
+    if (q.type === 'place') return [s.placed.some(p => p.item_id === q.item && (q.item !== 'oak_lantern' || Cozy.SPOTS[p.spot].dock)) ? 1 : 0, 1];
+    return [q.type === 'dock' ? +(s.up.dock >= 1) : q.type === 'ship' ? +(s.up.ship >= 1) : +s.reel, 1];
+  };
+  // 'new' (not agreed yet), 'on', 'ready' (go and talk to them) or 'none' (all done)
+  const status = (s, who) => { const q = now(s, who); if (!q) return 'none'; if (!s.quests[who].on) return 'new'; const [a, b] = progress(s, who); return a >= b || (q.type === 'give' && (s.stacks[q.item] || 0) >= b - a) ? 'ready' : 'on'; };
+  const goal = q => q.type === 'give' ? `Bring ${q.n} ${F(q.item).name}` : q.type === 'catch' ? `Catch ${q.n} ${F(q.item).name}` : q.type === 'place' ? (q.item === 'oak_lantern' ? 'Place an Oak Lantern near the dock' : 'Place a Pier Bench') : q.type === 'dock' ? 'Extend the dock at the Bench' : q.type === 'ship' ? "Repair Sal's ship at the Bench" : 'Catch the pale fish and tell Sal';
+  const accept = (s, who) => { if (status(s, who) !== 'new') return false; const q = now(s, who), m = s.quests[who]; Object.assign(m, { on: true, pay: payOf(s, who), base: q.type === 'catch' ? s.caught[q.item] || 0 : 0 }); return true; };
+  // Closes the job: XP, any gear, and the fee for jobs that aren't paid per fish.
+  const finish = (s, who, sys) => {
+    const q = now(s, who), pay = q.type === 'give' ? 0 : payOf(s, who), before = Cozy.levelForXp(s.xp), got = [];
+    if (pay) { s.gold = Cozy.addXp(s.gold, pay); got.push(`+${G(pay)}`); } if (q.xp) { s.xp = Cozy.addXp(s.xp, q.xp); got.push(`+${Cozy.full(q.xp)} XP`); }
+    if (q.gear && Cozy.gear.gain(s, q.gear)) got.push(Cozy.gear.get(q.gear).name);
+    s.quests[who] = fresh(s.quests[who].i + 1); s.npc[who].friendship = Math.min(10, s.npc[who].friendship + 1); Cozy.pushEvent(s, `Player finished the job "${q.title}" for ${who === 'sal' ? 'Old Sal' : 'Mara'}.`);
+    sys.push(`Mission complete! ${got.join(', ')}`); return { q, from: before, level: Cozy.levelForXp(s.xp), up: Cozy.levelForXp(s.xp) > before };
+  };
+
+  // Asking for more. Within their limit they agree; past it they come up part of the way, three times at most.
+  const bargain = (s, who, want) => {
+    const q = now(s, who), m = s.quests[who], cap = Math.floor(q.max * (1 + s.npc[who].friendship * .01)); m.pay = payOf(s, who);
+    if (want && want <= m.pay) return 'yes'; if (!want) want = Math.ceil(m.pay + (cap - m.pay) * .5) || m.pay; if (want <= cap && want > m.pay) { m.pay = want; return 'raise'; }
+    if (m.left <= 0 || m.pay >= cap) return 'final'; m.left--; m.pay = m.left ? Math.max(m.pay, Math.ceil(m.pay + (cap - m.pay) * .5)) : cap; return 'counter';
+  };
+
+  // Hands fish over. Wanted fish are paid at the agreed rate; anything beyond that is a present unless a price is named.
+  const worth = (s, who, id, n) => { const q = now(s, who), m = s.quests[who], owed = q?.type === 'give' && m.on && q.item === id ? Math.min(n, q.n - m.given) : 0; return { owed, extra: n - owed, fair: owed * payOf(s, who) + (n - owed) * F(id).sell }; };
+  const hand = (s, who, id, n, total) => {
+    const w = worth(s, who, id, n), m = s.npc[who], sys = [], q = now(s, who), name = F(id).name, rate = payOf(s, who), gold = Math.min(total ?? w.owed * payOf(s, who), w.fair), kind = Math.max(0, w.fair - gold);
+    s.stacks[id] -= n; m.given[id] = (m.given[id] || 0) + n; s.gold = Cozy.addXp(s.gold, gold); sys.push(`You gave ${Cozy.full(n)} ${name}${gold ? `. +${G(gold)}` : ''}`);
+    let say, done = null; const many = `${Cozy.full(n)} ${small(id)}`;
+    if (w.owed) s.quests[who].given += w.owed;
+    const left = w.owed ? q.n - s.quests[who].given : 0;
+    if (w.extra && w.owed) say = !gold || gold === w.owed * rate ? `${many}! That's ${Cozy.full(w.extra)} more than I asked for, and you're not charging for them? That's so generous, thank you!` : `${many} for ${G(gold)}! That's ${kind ? 'a really kind price' : 'a fair price'}, thank you.`;
+    else if (w.extra) say = gold ? `${many} for ${G(gold)}? ${kind ? "That's a really kind price, thank you!" : 'Thank you!'}` : `${many}, for me? That's so kind of you, thank you!`;
+    else say = gold ? `Thank you for the ${many}! Here's ${G(gold)}.${kind ? " That's a really kind price." : ''}` : `${many}, and you don't want any money? You're so kind, thank you!`;
+    if (w.owed && left > 0) say += ` Just ${left} more to go.`;
+    if (kind) { m.goodwill += kind; m.friendship = Math.min(10, m.friendship + (kind >= 60 ? 2 : 1)); Cozy.pushEvent(s, `Player gave ${who === 'sal' ? 'Old Sal' : 'Mara'} ${many} as a kindness.`); }
+    if (w.owed && left <= 0) { done = finish(s, who, sys); say += ' ' + done.q.thanks; }
+    const gift = Cozy.gear.GEAR.find(g => g.from === who); if (kind && m.goodwill >= (who === 'sal' ? 150 : 250) && Cozy.gear.gain(s, gift.id)) { sys.push(`${gift.name} added to your equipment`); say += ` You've been so good to me that I want you to have something: ${who === 'sal' ? 'my old gloves' : 'my own market bag'}.`; }
+    return { kind: 'gave', say, sys, done, happy: true };
+  };
+
+  const FREE = /\b(free|gift|present|no (extra )?(charge|cost|payment|money)|on the house|(don'?t|do not) (need|want) (any )?(money|gold|pay|payment)|keep (the|your) (money|gold)|without charge)\b/;
+  const GIVE = /\b(take|have (these|this|some|my|the|\d)|here|give you|giving you|brought|i('ve| have) got|deliver|hand(ing)? (you|over)|for you|these are|donate)\b/;
+  const LATER = /\b(will|'ll|gonna|going to|can|could|i'd|let me|happy to|love to)\b[^.!?]*\b(catch|bring|get|find|do|help|try|go|fish|build|place|fix)\b/;
+  // One message in. ctx is this chat's short memory ({offer}). `it` is an intent the chat model spotted.
+  const respond = (s, who, text, ctx, it = {}) => {
+    const t = ' ' + text.toLowerCase().replace(/[’]/g, "'") + ' ', r = Cozy.trade.read(text, null), q = now(s, who), st = status(s, who), m = s.quests[who], open = st === 'new', active = q && !open;
+    const free = FREE.test(t) || it.free, yes = (r.yes && !r.hard) || it.accept || /\b(i accept|count me in|of course|absolutely|no problem|i'm in|on it|i'll do it|will do|gladly)\b/.test(t), no = r.no && !free && !/no problem/.test(t);
+    const say = (kind, line, more) => ({ kind, say: line, sys: [], ...more });
+    if (ctx.offer) { const o = ctx.offer; ctx.offer = null; if (yes && (s.stacks[o.id] || 0) >= o.n) return hand(s, who, o.id, o.n, o.total); if (no) return say('no', 'No problem, you keep them then.'); }
+
+    // --- handing fish over
+    const asks = /\b(give me|how much|how many|what do you|do you (want|need)|which)\b/.test(t), sellish = /\b(sell|selling|buy)\b/.test(t); let id = it.item && F(it.item) ? it.item : Cozy.trade.fishIn(t);
+    const want = active && q.type === 'give' ? q.item : null, later = LATER.test(t) && !/\b(here|take|now)\b/.test(t);
+    const giving = it.give || (!asks && !later && (free || (GIVE.test(t) && !/\btake (it|that|the) (easy|deal|job)\b|\btake care\b|\btake your time\b/.test(t)) || (sellish && id && id === want)));
+    if (giving && (id || want || (open && q.type === 'give' && /\b(these|them|fish|trout|\d+)\b/.test(t) ? (id = q.item) : null)) && !(who === 'mara' && !free && !it.give && (id || want) !== want && !(open && id === q.item && !sellish))) {
+      id = id || want; const have = s.stacks[id] || 0, f = F(id);
+      let n = it.qty || r.qty, total = it.price || r.price; if (!n && total && !r.unit && !/\b(gold|coins?|g)\b/.test(t)) { n = total; total = 0; }
+      if (f.secret) return have ? say('keep', "Oh no, you keep that one! I just wanted to hear about it.") : null;
+      if (!have) return say('empty', `You don't have any ${small(id)} with you right now. Come back when you've caught some!`);
+      if (open && q.type === 'give' && q.item === id) accept(s, who);
+      const owed = worth(s, who, id, Infinity).owed; n = Math.min(have, n || (r.all ? have : sellish ? have : owed || have)); const w = worth(s, who, id, n), short = (it.qty || r.qty || 0) > have ? `You only had ${have}. ` : '';
+      if (free) total = /\b(extra|rest|others)\b/.test(t) && w.owed ? w.owed * payOf(s, who) : 0; else if (total) { if (r.unit) total *= n; if (total > w.fair) { ctx.offer = { id, n, total: w.fair }; return say('offer', `I can't pay that much, but I could do ${G(w.fair)} for all ${Cozy.full(n)}. Is that okay?`); } } else total = sellish ? w.fair : undefined;
+      const out = hand(s, who, id, n, total); out.say = short + out.say; return out;
+    }
+    if (!q) return null;
+
+    // --- agreeing on a job
+    if (open) {
+      const price = it.price || r.price, more = it.more || r.hard || /\b(raise|increase|pay (me )?more|extra)\b/.test(t);
+      if ((price || more) && q.pay && !r.side?.startsWith('buy') && !Cozy.trade.goodIn(t) && !(id && id !== q.item) && !sellish) {
+        let want2 = price; if (price && q.type === 'give' && !r.unit && price > q.max * 2.5) want2 = Math.ceil(price / q.n); const k = bargain(s, who, want2), p = G(payOf(s, who)) + per(q);
+        if (k === 'yes' || (k === 'raise' && price)) { accept(s, who); return say('agree', `${k === 'raise' ? `Okay, ${p}. You've got a deal` : `Great, ${p} it is`}! Thank you for helping me.`, { sys: [`Mission started: ${q.title}`], happy: true }); }
+        return say(k, k === 'final' ? `${p} is really the most I can pay. Would you still help me?` : k === 'raise' ? `Sure, I can go up to ${p}. Does that work for you?` : `That's more than I can afford, but I could do ${p}. How does that sound?`);
+      }
+      if ((yes || (later && !asks)) && !Cozy.trade.goodIn(t) && !sellish) { accept(s, who); return say('agree', `Thank you so much!${q.pay ? ` I'll pay you ${G(payOf(s, who))}${per(q)}.` : ''} ${q.type === 'give' ? `Just bring me the ${small(q.item)} when you have them, even a few at a time.` : 'Come and tell me when it\'s done.'}`, { sys: [`Mission started: ${q.title}`], happy: true }); }
+      if (no) return say('no', "That's okay! Just tell me if you change your mind.");
+      return null;
+    }
+    // --- reporting back
+    const [a, b] = progress(s, who), report = it.done || /\b(done|finished|complete|completed|ready|it's up|is up|placed|built|rebuilt|fixed|caught|did it|got them|reward|have your reel)\b/.test(t);
+    if (report && q.type !== 'give' && a >= b) { const sys = [], done = finish(s, who, sys); return { kind: 'done', say: done.q.thanks, sys, done, happy: true }; }
+    if ((report && !asks && !id && a < b) || /\b(how many|how much more|still need|remind|about the (mission|job)|your mission|what was i)\b/.test(t)) return say('status', q.type === 'give' ? `I still need ${b - a} ${small(q.item)}, and I'm paying ${G(payOf(s, who))} each.` : `${goal(q)}${b > 1 ? `, you're at ${a} of ${b}` : ''}. ${a >= b ? 'Looks like you did it!' : "Take your time, there's no rush."}`);
+    if (r.price && /\b(pay|job|mission)\b/.test(t) && !sellish) return say('status', `We already agreed on ${G(payOf(s, who))}${per(q)}, but I'm happy to talk about it on the next job.`);
+    return null;
+  };
+
+  // The gray text in the message box, best first. The rest become quick buttons.
+  const suggest = (s, who, ctx) => {
+    const q = now(s, who), st = status(s, who); if (ctx.offer) return ['Okay, that works for me.', "No thanks, I'll keep them."]; if (!q) return [];
+    const pay = payOf(s, who), have = q.item ? s.stacks[q.item] || 0 : 0;
+    if (st === 'new') { const m = s.quests[who], ask = pay + Math.max(1, Math.ceil((q.max - q.pay) * .8)), talked = m.pay > 0; return [talked ? `Okay, ${pay} gold${per(q)} works for me.` : q.type === 'give' ? `Yes, I will catch you ${q.n} ${small(q.item)}.` : 'Yes, I can do that for you.', ...(q.pay && m.left > 0 ? [`Could you pay ${ask} gold${per(q)}?`] : []), ...(q.type === 'give' && have ? [`Here, take ${Math.min(have, q.n)} ${small(q.item)}.`] : []), 'Maybe another time, no thanks.']; }
+    if (q.type === 'give') { const owed = q.n - s.quests[who].given; return have ? [`Here, take ${Math.min(have, owed)} ${small(q.item)}.`, ...(have > owed ? [`Take ${Math.min(have, owed + 12)} ${small(q.item)}, no extra charge.`] : [])] : [`How many ${small(q.item)} do you still need?`]; }
+    return [st === 'ready' ? q.report : 'Can you remind me about the job?'];
+  };
+  Cozy.quest = { QUESTS, now, payOf, per, offer, progress, status, goal, accept, bargain, respond, suggest, fresh };
+}

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Cozy-Arcane fishing demo</title>
+<meta name="claude:search" content="A playable cozy fishing game demo in low-poly 3D. The player taps a pool of fish to walk onto a river dock, casts, waits for a bite and lands or loses the fish, taps bobber ripples for a sure catch, and chats with two villagers who give missions, haggle over fish and sell gear and props. Players craft rods, extend the dock and repair a ship to sail to new seas. Holding and sliding a thumb walks the character. It has an inventory grid, wearable equipment, a skills page, day, night and rain, and one secret fish. An idle skill RPG in the spirit of cozy farm sims and old-school skilling games, built with three.js for phones and desktop.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Lilita+One&display=swap">
+<link rel="stylesheet" href="ui/style.css">
+</head>
+<body>
+<canvas id="game" aria-label="River dock"></canvas>
+<div id="tags"><button data-npc="mara" aria-label="Talk to Mara at her shop"></button><button data-npc="bench" aria-label="Use the workbench"></button><button data-npc="sal" aria-label="Talk to Old Sal"></button><button data-npc="pond" aria-label="Fish at the pool"></button></div>
+<div id="joy" hidden><i></i></div>
+<div id="bite" hidden><svg viewBox="0 0 60 92"><g stroke="#5a1710" stroke-width="6" stroke-linejoin="round" fill="#ff4a38"><path d="M17 9C25 3 41 4 46 12c3 6-4 33-9 45-2 5-10 5-12 0C20 45 10 16 17 9z"/><path d="M31 68c8 0 12 5 11 10-1 6-7 9-13 8-6-1-10-5-9-10 1-5 5-8 11-8z"/></g><path d="M21 14c3-3 8-4 11-3-5 3-7 11-5 24-5-9-8-17-6-21z" fill="#ffb3a0"/><circle cx="28" cy="74" r="3" fill="#ffb3a0"/></svg></div>
+<canvas id="fireworks" aria-hidden="true" hidden></canvas>
+<div id="party" role="status" hidden><span>Level up!</span><b></b><small hidden></small></div>
+<div id="count" aria-hidden="true" hidden></div>
+<div id="pops" aria-hidden="true"></div>
+<div id="top">
+  <div id="left"><button id="lvl" class="box" data-open="skills" aria-label="Fishing level, open skills"><span class="r"><b id="level">Lv 1</b><small id="xp"></small></span><span class="bar"><i id="xpbar"></i></span></button><div id="buff" class="track" hidden><i id="buffpic"></i><span id="buffname"></span><b id="bufftime"></b></div><button id="q_mara" class="track" hidden></button><button id="q_sal" class="track" hidden></button></div>
+  <div id="right">
+    <div id="info" class="box"><span><i id="coin"></i><b id="gold">0</b></span><span id="clock"></span><small id="sky"></small></div>
+    <div class="row"><button id="mute" class="sq box"><svg viewBox="0 0 24 24" fill="none" stroke="#fff4ee" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z" fill="#fff4ee"/><path class="on" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button><button class="sq box" data-open="test">Test</button></div>
+  </div>
+</div>
+<div id="toast" class="box" role="status"></div>
+<div id="foot">
+  <button id="claim" class="go" hidden>Claim trophy</button>
+  <section id="sheet" class="box" hidden>
+    <header id="sheethead"><h2 id="title"></h2><button id="back" class="sq box" hidden>All skills</button><button id="close" class="sq box">Close</button></header>
+    <div id="body"></div>
+    <div id="chat" hidden>
+      <div id="who"><div id="frame"><img id="face" alt=""></div><div><h2 id="cname"></h2><small id="mode"></small></div><button id="browse" class="go alt">Goods</button><button id="leave" class="sq" aria-label="Close chat"><svg viewBox="0 0 24 24" fill="none" stroke="#fff4ee" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div id="job" hidden></div>
+      <div id="ai" hidden><span id="aitext"></span><button id="aigo" class="go"></button><span id="aibar" class="bar"><i></i></span></div>
+      <div id="log" aria-live="polite"></div>
+      <div id="deal" hidden><i id="dpic"></i><div><b id="dname"></b><small id="dprice"></small></div><button id="dmore" class="go alt"></button><button id="dyes" class="go">Deal</button></div>
+      <div id="chips"></div>
+      <form id="say"><textarea id="msg" rows="2" maxlength="240" autocomplete="off" enterkeyhint="send" aria-label="Your message"></textarea><button id="send" class="go">Say</button></form>
+      <small id="tip">Tap Say to use the gray text, or type your own words.</small>
+    </div>
+  </section>
+  <div id="placing" class="box" hidden><b id="ptext"></b><div id="spin"><button id="tl" class="go alt" aria-label="Turn left"><svg viewBox="0 0 24 24" fill="none" stroke="#fff8e8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7.500 7.500 0 1 0 2.500-5.600M4 3.500l3 3.500 4-2.500"/></svg></button><input id="angle" type="range" min="0" max="360" step="1" aria-label="Direction"><button id="tr" class="go alt" aria-label="Turn right"><svg viewBox="0 0 24 24" fill="none" stroke="#fff8e8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12a7.500 7.500 0 1 1-2.500-5.600M20 3.500l-3 3.500-4-2.500"/></svg></button></div><button id="pup" class="go alt">Pick up</button><button id="pdone" class="go">Done</button></div>
+  <div id="hot" class="box"><i id="hotbar"></i><span id="hottext">Hot streak</span></div>
+  <nav aria-label="Game">
+    <button data-open="bag" aria-expanded="false"><svg viewBox="0 0 48 48"><path d="M17 12V9a7 7 0 0 1 14 0v3" fill="none" stroke="#8a4b34" stroke-width="4" stroke-linecap="round"/><rect x="5" y="25" width="8" height="15" rx="4" fill="#b35f3c"/><rect x="35" y="25" width="8" height="15" rx="4" fill="#b35f3c"/><path d="M10 23c0-8 6-13 14-13s14 5 14 13v16a5 5 0 0 1-5 5H15a5 5 0 0 1-5-5z" fill="#e88a4f"/><path d="M10 23c0-8 6-13 14-13 3 0 5 .5 7 1.500C22 13 16 20 16 44h-1a5 5 0 0 1-5-5z" fill="#ffb070"/><path d="M10.500 20C12 13.500 17.500 10 24 10s12 3.500 13.500 10c-3 5-8 7-13.500 7s-10.500-2-13.500-7z" fill="#ffd45e"/><rect x="21" y="22" width="6" height="9" rx="2" fill="#fff4ee" stroke="#8a4b34" stroke-width="1.500"/><rect x="15" y="33" width="18" height="8" rx="3" fill="#c96d42"/></svg><span>Inventory</span></button>
+    <button data-open="gear" aria-expanded="false"><svg viewBox="0 0 48 48"><path d="M16 7l-11 6 4 12 6-2v18a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V23l6 2 4-12-11-6a8 8 0 0 1-16 0z" fill="#38b6c9"/><path d="M16 7l-11 6 4 12 6-2v18a3 3 0 0 0 3 3h4V14.500A8 8 0 0 1 16 7z" fill="#6fd8e4"/><path d="M16 7a8 8 0 0 0 16 0l-3-1.500a5 5 0 0 1-10 0z" fill="#fff4ee"/><path d="M24 22l2 4 4.400.6-3.200 3.100.8 4.400-4-2.100-4 2.100.8-4.400-3.200-3.100L22 26z" fill="#ffd45e"/></svg><span>Equipment</span></button>
+    <button data-open="skills" aria-expanded="false"><svg viewBox="0 0 48 48"><rect x="6" y="27" width="10" height="15" rx="3" fill="#ffd45e"/><rect x="19" y="17" width="10" height="25" rx="3" fill="#8fe388"/><rect x="32" y="6" width="10" height="36" rx="3" fill="#ff8a72"/><path d="M8 29.500h3v10H8zM21 19.500h3v20h-3zM34 8.500h3v31h-3z" fill="#fff" opacity=".35"/><rect x="3" y="42" width="42" height="3" rx="1.500" fill="#fff4ee"/></svg><span>Skills</span></button>
+  </nav>
+</div>
+<div id="ask" class="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="at"><h2 id="at">Fishing has slowed down</h2><p>Your save is from the first, much faster demo. Start at level 1 to see the new beginning, or carry on where you were.</p><button id="fresh" class="go wide">Start at level 1</button><button id="keepold" class="go alt wide">Keep my save</button></div></div>
+<div id="modal" class="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mt"><div id="reelpic"></div><h2 id="mt">The Angler's Brass Reel</h2><p>"This was my favourite reel. I would love for you to have it." Every rod now fishes better.</p><button id="keep" class="go wide">Keep it close</button></div></div>
+<div id="fade" aria-live="polite"><span>Setting sail</span><b></b></div>
+<div id="boot"><h1>Cozy-Arcane</h1><p id="boot-text">Walking down to the river</p></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="core/format.js"></script>
+<script src="core/fishing.js"></script>
+<script src="core/gear.js"></script>
+<script src="core/quests.js"></script>
+<script src="core/haggle.js"></script>
+<script src="core/actions.js"></script>
+<script src="core/secretRules.js"></script>
+<script src="core/state.js"></script>
+<script src="ai/prompts.js"></script>
+<script src="render/models.js"></script>
+<script src="render/audio.js"></script>
+<script src="render/popups.js"></script>
+<script src="render/catchCount.js"></script>
+<script src="render/world.js"></script>
+<script src="render/celebrate.js"></script>
+<script src="ui/chatModal.js"></script>
+<script src="ui/hud.js"></script>
+<script src="ai/brain.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

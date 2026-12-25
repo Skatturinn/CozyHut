@@ -1,0 +1,13 @@
+const a=require('assert');for(const f of['format','fishing','gear','quests','haggle','state','secretRules'])require('../game/core/'+f+'.js');
+const C=Cozy,Q=C.quest;let s,ctx,who;
+const start=(w,st={})=>{s=C.freshState();s.stacks=st;ctx={};who=w;console.log('\n==',w,JSON.stringify(st))};
+const say=t=>{const r=Q.respond(s,who,t,ctx);console.log('>',t,'\n    ',r?`[${r.kind}] ${r.say} ${r.sys.length?JSON.stringify(r.sys):''}`:'(chat/trade)','| trout',s.stacks.river_trout||0,'gold',s.gold,'| gray:',Q.suggest(s,who,ctx)[0]||'-');return r};
+start('sal',{river_trout:3});['Hi there','can you pay 20 gold each?','a bit more please?','Okay, 13 gold each works for me.','take 5 trout','how many trout do you still need?'].forEach(say);s.stacks.river_trout=20;say('Take 14 trout, no extra charge.');a.equal(s.stacks.river_trout,6);a(s.gear.own.includes('grip_gloves'));say('here have 6 trout for free');console.log(s.npc.sal.given,s.npc.sal.goodwill,s.npc.sal.friendship,s.gear);
+start('sal',{river_trout:25});say('Yes, I will catch you 5 trout.');a.equal(s.stacks.river_trout,25);say('here is 20 trout');a.equal(s.stacks.river_trout,5);
+start('sal',{river_trout:25});say('yes i will catch you fish');say('take 20 trout for 100 gold');say('take 20 trout for 900 gold');
+start('mara',{river_trout:30});say('How are you?');say('Could you pay 18 gold each?');say('ok sure');say('take 5');say('sell my trout');
+start('mara',{river_trout:30});say('sell my trout');say('I want to buy a lantern');say('take 5 trout');say('no thanks');say('You can have 10 trout as a gift');
+start('sal');s.quests.sal=Q.fresh(1);say('sure');say('all done');s.placed=[{item_id:'oak_lantern',spot:1}];say('The lantern is up by the dock!');
+start('mara',{});say('take 5 trout');say("i'd love to help");say("Take care!");
+a.deepEqual(C.revive(JSON.parse(JSON.stringify(s))).gear,s.gear);a.equal(C.revive({v:3,quests:{sal:{i:1,on:true}}}).quests.sal.on,true);
+s=C.freshState();s.xp=3000;s.gold=1000;for(const t of['how much is the rain jacket?','deal'] ){const r=C.trade.respond(s,t,ctx.d);ctx.d=r.deal;console.log(r.say)}console.log(C.trade.respond(s,'buy the river vest').say,C.trade.respond(s,'what do you sell?').say,C.gear.bonus(s),s.gear.on);

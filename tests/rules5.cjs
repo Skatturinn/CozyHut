@@ -1,0 +1,6 @@
+const a=require('assert');for(const f of['format','fishing','gear','quests','haggle','actions','state','secretRules'])require('../game/core/'+f+'.js');
+const C=Cozy;let s,c;const P=(w,...l)=>{const r=C.actions.perform(s,w,l,c);console.log(l.map(x=>x.action).join('+'),'=>',r?r.kind+': '+r.say+' '+JSON.stringify(r.sys):null,'| trout',s.stacks.river_trout,'gold',s.gold);return r};
+s=C.freshState();s.stacks={river_trout:40};c={};
+P('sal',{action:'ask_more_pay',price:13,price_is_each:true});P('sal',{action:'give_fish',item:'river_trout',qty:3});P('sal',{action:'give_fish',qty:8,free:true});
+P('mara',{action:'accept_job'},{action:'give_fish',item:'river_trout',qty:2});P('mara',{action:'buy_item',item:'oak_lantern'});P('mara',{action:'haggle',price:100});P('mara',{action:'give_fish',item:'river_trout',qty:1});s.gold=500;P('mara',{action:'accept_offer'});P('mara',{action:'give_fish',item:'river_trout',all:true,price:10});P('mara',{action:'nonsense'});P('mara',{action:'sell_fish',item:'all'});a(s.gold>=0);
+s=C.freshState();s.stacks={river_trout:5};c={};P('sal',{action:'give_fish',item:'river_trout',qty:5,price:4,price_is_each:true});P('sal',{action:'decline'});P('sal',{action:'ask_job_status'});

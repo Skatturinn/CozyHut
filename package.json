@@ -1,0 +1,16 @@
+{
+  "name": "cozyhut",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node tests/rules3.cjs && node tests/rules4.cjs && node tests/rules5.cjs && node tests/rules6.cjs"
+  },
+  "dependencies": {
+    "@fontsource/fredoka": "5.3.1",
+    "@fontsource/lilita-one": "5.3.1",
+    "@huggingface/transformers": "4.3.2",
+    "three": "0.160.0"
+  }
+}
