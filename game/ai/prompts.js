@@ -14,15 +14,17 @@
     return f;
   };
   const chatMessages = (s, who, text) => {
-    const past = s.npc[who].log.slice(-9, -1).filter(m => m.w !== 'sys').map(m => ({ role: m.w === 'me' ? 'user' : 'assistant', content: m.t })); while (past[0]?.role === 'assistant') past.shift();
+    const past = s.npc[who].log.slice(-7, -1).filter(m => m.w !== 'sys').map(m => ({ role: m.w === 'me' ? 'user' : 'assistant', content: m.t })); while (past[0]?.role === 'assistant') past.shift();
     const turns = []; for (const m of past) { const l = turns[turns.length - 1]; if (l?.role === m.role) l.content += ' ' + m.content; else turns.push({ ...m }); } if (turns[turns.length - 1]?.role === 'user') turns.pop();
     return [{ role: 'system', content: `You are ${NPC[who].name}, a character in a cozy fishing game. ${NPC[who].self}\n\nWhat is true right now:\n- ${facts(s, who).join('\n- ')}\n\nTalk like a normal, kind person. Answer what the player said, in one or two short sentences. Use simple words. No emoji, no actions, no riddles. Never offer gold, items or new prices. Always stay ${NPC[who].name}.` }, ...turns, { role: 'user', content: text }];
   };
   const intentMessages = (s, who, text, ctx) => {
     const q = Cozy.quest.now(s, who), st = Cozy.quest.status(s, who), say = o => JSON.stringify({ action: 'none', item: '', qty: 0, price: 0, free: false, ...o });
+    // Only what could be meant here, because every extra word makes a phone slower to answer.
+    const items = [...new Set([...Cozy.FISH.filter(f => !f.secret && (s.stacks[f.id] > 0 || f.id === q?.item || f.id === 'river_trout')).map(f => f.id), ...(who === 'mara' ? Cozy.trade.GOODS.filter(g => g.word.test(text.toLowerCase())).map(g => g.id) : [])])];
     return [{ role: 'system', content: `Decide what a player in a fishing game wants. Answer with one line of JSON only.
 Actions: accept_job, decline, ask_more_pay, give_fish, sell_fish, buy_item, haggle, accept_offer, report_done, ask_job_status, ask_what_you_sell, none.
-Items: ${[...Cozy.FISH, ...(who === 'mara' ? Cozy.trade.GOODS : [])].map(x => x.id).join(', ')}.
+Items: ${items.join(', ')}.
 Situation: ${st === 'new' ? `${NPC[who].name} asked: ${q.ask}` : q ? `The player is already doing a job: ${Cozy.quest.goal(q)}.` : 'No job.'}${ctx.deal ? ` An offer is open: ${Cozy.trade.label(ctx.deal)} for ${ctx.deal.ask} gold.` : ''}` },
       { role: 'user', content: 'yeah alright i can grab those for ya' }, { role: 'assistant', content: say({ action: 'accept_job' }) },
       { role: 'user', content: 'here u go 4 trouts, dont worry about paying' }, { role: 'assistant', content: say({ action: 'give_fish', item: 'river_trout', qty: 4, free: true }) },

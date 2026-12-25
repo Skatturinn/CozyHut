@@ -39,11 +39,12 @@
       else if (d.type === 'loadError') fail(d.message);
       else { const w = waiting.get(d.n); if (!w) return; if (d.type === 'text') w.text?.(d.text); else { waiting.delete(d.n); w.end(d.type === 'done' ? d.text : null); } }
     };
-    worker.postMessage({ type: 'load', ...ai.pick });
+    worker.postMessage({ type: 'load', ...ai.pick, warm: Cozy.chatMessages(Cozy.state, 'sal', 'Hi Sal, how are you today?') });
   };
-  const write = (messages, { max, temperature, ms, text }) => new Promise(done => {
-    const id = ++n, end = v => { clearTimeout(timer); done(v); }, timer = setTimeout(() => { waiting.delete(id); worker?.postMessage({ type: 'stop' }); end(null); }, ms);
-    waiting.set(id, { text, end }); worker.postMessage({ type: 'write', n: id, messages, max, temperature });
+  // ms is the longest wait for the first words; once they're coming, there's `more` time to finish.
+  const write = (messages, { max, temperature, ms, more = 12000, text }) => new Promise(done => {
+    const id = ++n; let got = '', timer; const end = v => { clearTimeout(timer); done(v); }, late = () => { waiting.delete(id); worker?.postMessage({ type: 'stop', n: id }); end(got || null); }; timer = setTimeout(late, ms);
+    waiting.set(id, { end, text: t => { if (!got) { clearTimeout(timer); timer = setTimeout(late, more); } got = t; text?.(t); } }); worker.postMessage({ type: 'write', n: id, messages, max, temperature });
   });
 
   // Small models ramble, so replies are tidied, kept short, and thrown away if they invent a price.
@@ -54,8 +55,8 @@
   Cozy.brainLive = () => ai.state === 'ready';
   // Only asked when the game's own rules didn't recognise what the player typed, and it looks like a request.
   Cozy.understand = async (who, text, ctx) => {
-    if (!Cozy.brainLive() || !/\d|\b(take|give|sell|buy|want|need|pay|gold|price|deal|job|help|fish|trout|perch|salmon|tuna|shark|koi|marlin|potion|tonic|rod|lantern|bench|hat|boots|gloves|done|finish)/i.test(text)) return [];
-    const out = await write(Cozy.intentMessages(Cozy.state, who, text, ctx), { max: 60, temperature: 0, ms: 15000 });
+    if (!Cozy.brainLive() || !/\d|\b(take|give|bring|sell|buy|want|need|pay|gold|price|deal|cheaper|job|done|finish(ed)?|accept)\b/i.test(text)) return [];
+    const out = await write(Cozy.intentMessages(Cozy.state, who, text, ctx), { max: 60, temperature: 0, ms: 5000, more: 4000 });
     try {
       const a = JSON.parse(out.match(/\{[\s\S]*?\}/)[0]), said = text.toLowerCase(); if (!Cozy.actions.ACTIONS.includes(a.action)) return [];
       // Fish only change hands if the player really mentioned fish or a number.
@@ -66,8 +67,8 @@
   };
   Cozy.ask = async (who, text, onText) => {
     const s = Cozy.state, spare = Cozy.fallback(s, who, text); if (!Cozy.brainLive()) return spare;
-    let first = 0; const t0 = performance.now(), m = Cozy.chatMessages(s, who, text), raw = await write(m, { max: 80, temperature: .7, ms: 30000, text: t => { first ||= performance.now() - t0; const c = short(tidy(t, who)); if (c) onText?.(c); } });
-    ai.last = { first, total: performance.now() - t0, words: (raw || '').split(/\s+/).filter(Boolean).length };
+    let first = 0; const t0 = performance.now(), m = Cozy.chatMessages(s, who, text), raw = await write(m, { max: 80, temperature: .7, ms: 9000, text: t => { first ||= performance.now() - t0; const c = short(tidy(t, who)); if (c) onText?.(c); } });
+    ai.last = { first, total: performance.now() - t0, slow: !raw, words: (raw || '').split(/\s+/).filter(Boolean).length };
     const reply = raw && short(tidy(raw, who)); return reply && honest(reply, m.map(x => x.content).join(' ').replace(/(\d),(?=\d{3})/g, '$1')) ? { reply, note: spare.note } : spare;
   };
 }

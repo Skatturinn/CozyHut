@@ -20,7 +20,9 @@
     ],
   };
   const fresh = i => ({ i, on: false, base: 0, given: 0, pay: 0, left: 3 });
-  const now = (s, who) => QUESTS[who][s.quests[who].i] || null, payOf = (s, who) => s.quests[who].pay || now(s, who)?.pay || 0;
+  const asked = (s, who) => QUESTS[who][s.quests[who].i] || null,
+    // A job as it stands: the player may have agreed to bring more fish than were asked for.
+    now = (s, who) => { const q = asked(s, who), n = s.quests[who].n; return q && n ? { ...q, n } : q; }, payOf = (s, who) => s.quests[who].pay || now(s, who)?.pay || 0;
   const per = q => q.type === 'give' ? ' each' : '';
   const offer = (s, who) => { const q = now(s, who); return q.ask + (q.pay ? ` I can pay ${G(payOf(s, who))}${per(q)}.` : ''); };
   const progress = (s, who) => {
@@ -52,8 +54,8 @@
 
   // Hands fish over. Wanted fish are paid at the agreed rate; anything beyond that is a present unless a price is named.
   const worth = (s, who, id, n) => { const q = now(s, who), m = s.quests[who], owed = q?.type === 'give' && m.on && q.item === id ? Math.min(n, q.n - m.given) : 0; return { owed, extra: n - owed, fair: owed * payOf(s, who) + (n - owed) * F(id).sell }; };
-  const hand = (s, who, id, n, total) => {
-    const w = worth(s, who, id, n), m = s.npc[who], sys = [], q = now(s, who), name = F(id).name, rate = payOf(s, who), gold = Math.min(total ?? w.owed * payOf(s, who), w.fair), kind = Math.max(0, w.fair - gold);
+  const hand = (s, who, id, n, total, agreed) => {
+    const w = worth(s, who, id, n), m = s.npc[who], sys = [], q = now(s, who), name = F(id).name, rate = payOf(s, who), gold = agreed ? total : Math.min(total ?? w.owed * payOf(s, who), w.fair), kind = Math.max(0, w.fair - gold);
     s.stacks[id] -= n; m.given[id] = (m.given[id] || 0) + n; s.gold = Cozy.addXp(s.gold, gold); sys.push(`You gave ${Cozy.full(n)} ${name}${gold ? `. +${G(gold)}` : ''}`);
     let say, done = null; const many = `${Cozy.full(n)} ${small(id)}`;
     if (w.owed) s.quests[who].given += w.owed;
@@ -68,6 +70,30 @@
     return { kind: 'gave', say, sys, done, happy: true };
   };
 
+  // ---- "15 trout for 5 gold each": the player's own terms, a number of fish and a price together.
+  const EACH = "(each|apiece|a ?piece|per (?:fish|trout|perch|one)|a (?:fish|trout|perch)|for each|for every)", COIN = '(?:g|gold|coins?|gp)';
+  const terms = text => {
+    const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, eighteen: 18, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100 };
+    const t = text.toLowerCase().replace(/(\d),(\d{3})/g, '$1$2').replace(/\ba dozen\b/g, '12').replace(new RegExp(`\\b(${Object.keys(NUM).join('|')})\\b`, 'g'), w => NUM[w]).replace(new RegExp(`(\\d+ *(?:river |silver )?(?:trouts?|perch|tunas?|fish)?) +(\\d+ *${COIN}? *${EACH})`, 'g'), '$1 for $2'); let m, out = null;
+    const flip = new RegExp(`(\\d+)\\s*${COIN}?\\s*${EACH}?\\s*(?:for|if i (?:give|bring|sell) you)\\s+(?:the |my |all )*(\\d+)\\b(?!\\s*${COIN}\\b)`, 'g');
+    const usual = new RegExp(`(\\d+)(?!\\s*${COIN}\\b)([^\\d.!]{0,45}?)(?:\\b(?:for|at)\\b|[,@])\\s*(?:just |only |like |about )?(\\d+)\\s*${COIN}?\\s*${EACH}?`, 'g');
+    // the last pair wins: "instead of 5 for 10 gold, how about 15 for 5 each"
+    while ((m = usual.exec(t))) out = { n: +m[1], price: +m[3], unit: !!m[4] };
+    if (!out) while ((m = flip.exec(t))) if (new RegExp(`\\d\\s*${COIN}`).test(m[0]) || m[2]) out = { n: +m[3], price: +m[1], unit: !!m[2] };
+    if (!out || !out.n || !out.price) return null;
+    if (!out.unit && out.price < out.n) out.unit = true;   // "15 fish for 5 gold" can only mean each
+    return { n: out.n, total: out.unit ? out.price * out.n : out.price, each: out.unit ? out.price : 0 };
+  };
+  // The most they'd pay for n fish: the job's rate for the ones they need, the market price for the rest.
+  const ceiling = (s, who, n) => { const q = asked(s, who), m = s.quests[who], owed = Math.min(n, Math.max(0, q.n - m.given)); return owed * Math.max(q.pay, m.n ? 0 : m.pay) + (n - owed) * F(q.item).sell; };
+  // Shake on it. With the fish in the bag it's done on the spot; otherwise the job changes to the new terms.
+  const strike = (s, who, n, total) => {
+    const q = asked(s, who), m = s.quests[who], have = s.stacks[q.item] || 0, was = m.on; accept(s, who);
+    if (have >= n) { const out = hand(s, who, q.item, n, total, true); out.say = `Deal! ${out.say}`; return out; }
+    m.pay = Math.max(1, Math.round(total / n)); m.n = m.given + n;
+    return { kind: 'agree', say: `Deal! ${Cozy.full(n)} ${small(q.item)} at ${G(m.pay)} each, so ${G(m.pay * n)} in all. ${have ? `You have ${have} with you now, so bring` : 'Bring'} them when you have them all, or a few at a time.`, sys: [was ? `New deal: ${n} ${F(q.item).name} at ${G(m.pay)} each` : `Mission started: ${q.title}`], happy: true };
+  };
+
   const FREE = /\b(free|gift|present|no (extra )?(charge|cost|payment|money)|on the house|(don'?t|do not) (need|want) (any )?(money|gold|pay|payment)|keep (the|your) (money|gold)|without charge)\b/;
   const GIVE = /\b(take|have (these|this|some|my|the|\d)|here|give you|giving you|brought|i('ve| have) got|deliver|hand(ing)? (you|over)|for you|these are|donate)\b/;
   const LATER = /\b(will|'ll|gonna|going to|can|could|i'd|let me|happy to|love to)\b[^.!?]*\b(catch|bring|get|find|do|help|try|go|fish|build|place|fix)\b/;
@@ -76,7 +102,21 @@
     const t = ' ' + text.toLowerCase().replace(/[’]/g, "'") + ' ', r = Cozy.trade.read(text, null), q = now(s, who), st = status(s, who), m = s.quests[who], open = st === 'new', active = q && !open;
     const free = FREE.test(t) || it.free, yes = (r.yes && !r.hard) || it.accept || /\b(i accept|count me in|of course|absolutely|no problem|i'm in|on it|i'll do it|will do|gladly)\b/.test(t), no = r.no && !free && !/no problem/.test(t);
     const say = (kind, line, more) => ({ kind, say: line, sys: [], ...more });
-    if (ctx.offer) { const o = ctx.offer; ctx.offer = null; if (yes && (s.stacks[o.id] || 0) >= o.n) return hand(s, who, o.id, o.n, o.total); if (no) return say('no', 'No problem, you keep them then.'); }
+    if (ctx.offer) { const o = ctx.offer; ctx.offer = null; if (yes && o.job) return strike(s, who, o.n, o.total); if (yes && (s.stacks[o.id] || 0) >= o.n) return hand(s, who, o.id, o.n, o.total); if (no) return say('no', 'No problem, you keep them then.'); }
+
+    // --- the player's own deal for a bigger bundle, or a cheaper price
+    const named = Cozy.trade.fishIn(t), bulk = q?.type === 'give' && (!named || named === q.item) && !free && !Cozy.trade.goodIn(t) && terms(text);
+    if (bulk) {
+      // "15 trout for 20 gold" would be almost nothing, so it's read as 20 each; that never costs the player.
+      if (!bulk.each && bulk.total >= payOf(s, who) && bulk.total < bulk.n * F(q.item).sell * .3) bulk.total *= bulk.n;
+      const owed = Math.max(0, asked(s, who).n - m.given), most = ceiling(s, who, bulk.n), have = s.stacks[q.item] || 0;
+      if (bulk.n > 1000) return say('offer', "That's more fish than I could ever use! A few hundred would be plenty.");
+      if (bulk.n >= owed && bulk.n > owed - (have ? 1 : 0) && (bulk.n > owed || bulk.total <= bulk.n * payOf(s, who))) {
+        if (bulk.total <= most) return strike(s, who, bulk.n, bulk.total);
+        const each = Math.max(1, Math.floor(most / bulk.n)); ctx.offer = { job: true, id: q.item, n: bulk.n, total: each * bulk.n };
+        return say('offer', `I'd love ${Cozy.full(bulk.n)}, but I can't pay that much. I could do ${G(each)} each, so ${G(each * bulk.n)} for all of them. Deal?`);
+      }
+    }
 
     // --- handing fish over
     const asks = /\b(give me|how much|how many|what do you|do you (want|need)|which)\b/.test(t), sellish = /\b(sell|selling|buy)\b/.test(t); let id = it.item && F(it.item) ? it.item : Cozy.trade.fishIn(t);
@@ -122,5 +162,5 @@
     if (q.type === 'give') { const owed = q.n - s.quests[who].given; return have ? [`Here, take ${Math.min(have, owed)} ${small(q.item)}.`, ...(have > owed ? [`Take ${Math.min(have, owed + 12)} ${small(q.item)}, no extra charge.`] : [])] : [`How many ${small(q.item)} do you still need?`]; }
     return [st === 'ready' ? q.report : 'Can you remind me about the job?'];
   };
-  Cozy.quest = { QUESTS, now, payOf, per, offer, progress, status, goal, accept, bargain, respond, suggest, fresh };
+  Cozy.quest = { QUESTS, now, payOf, per, offer, progress, status, goal, terms, accept, bargain, respond, suggest, fresh };
 }

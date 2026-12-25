@@ -70,12 +70,15 @@
   // 6 at 50, 10 at 120, 20 at 1,000 and 40 near the top. A new rod makes levels fly for a while before it evens
   // out again. Stronger items added later speed all of this up, so this table can stay as it is.
   const STEPS = [[20, 2384], [30, 2.9e4], [40, 1.9e5], [50, 4.6e5], [76, 2.1e6], [98, 6.6e6], [120, 3.5e7], [160, 1.37e8], [250, 1.23e9], [500, 2e10], [750, 1e11], [1000, 9.3e11], [1500, 3.8e12], [2500, 1.5e13], [5000, 1.2e14], [9999, 1.2e15]];
-  const XP_AT = [0, 0];
-  for (let l = 1, k = 0; l < MAX_LEVEL; l++) {
+  // How much longer each level takes than in the first version of this table (v8 saves): the same at level 1,
+  // three times by level 10, easing back to one and a half near the top, where levels were already long.
+  const STRETCH = l => l < 10 ? 1 + 2 * (l - 1) / 9 : l <= 100 ? 3 : Math.max(1.5, 3 - 1.5 * Math.log(l / 100) / Math.log(50));
+  const table = stretch => { const XP_AT = [0, 0]; for (let l = 1, k = 0; l < MAX_LEVEL; l++) {
     let need; if (l < 20) need = Math.floor(10 * l ** 2.5) - Math.floor(10 * (l - 1) ** 2.5);
     else { while (l > STEPS[k + 1][0]) k++; const [a, x] = STEPS[k], [b, y] = STEPS[k + 1]; need = Math.round(x * (y / x) ** (Math.log(l / a) / Math.log(b / a))); }
-    XP_AT.push(XP_AT[l] + need);
-  }
+    XP_AT.push(XP_AT[l] + Math.round(need * stretch(l)));
+  } return XP_AT; };
+  const XP_AT = table(STRETCH), xpTableV8 = () => table(() => 1);
   const xpForLevel = l => XP_AT[Math.max(1, Math.min(MAX_LEVEL, l))];
   const levelForXp = xp => { let a = 1, b = MAX_LEVEL; while (a < b) { const m = (a + b + 1) >> 1; if (XP_AT[m] <= xp) a = m; else b = m - 1; } return a; };
   const addXp = (cur, gain) => Math.min(Cozy.MAX_XP, cur + Math.max(0, Math.floor(gain)));
@@ -241,6 +244,6 @@
       s.stacks.river_trout -= CHARM_TROUT; s.charm = { owned: true, on: true }; return true;
     },
   };
-  Object.assign(Cozy, { FISH, POOLS, RODS, UPGRADES, PLACES, PROPS, SPOTS, CHARM_TROUT, MAX_LEVEL, HOT_MS, xpForLevel, levelForXp, addXp,
+  Object.assign(Cozy, { FISH, POOLS, RODS, UPGRADES, PLACES, PROPS, SPOTS, CHARM_TROUT, MAX_LEVEL, HOT_MS, xpForLevel, xpTableV8, levelForXp, addXp,
     BASE_CAST_MS, POTIONS, activePotion, speedMult, castMs, rollFishQuantity, successChance, baseQty, catchMath, xpPerCast, biteMs, env, eligible, canFish, bestFish, hasPool, poolOf, pickFish, pull, newSession, tick, tapRipple, stopFishing, act });
 }

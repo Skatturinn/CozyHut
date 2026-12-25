@@ -4,7 +4,7 @@
   const MAX = 1e30;
   const npc = () => ({ notes: [], friendship: 0, talks: 0, log: [], given: {}, goodwill: 0 });
   const fresh = () => ({
-    v: 8, xp: 0, gold: 0,
+    v: 9, xp: 0, gold: 0,
     stacks: {}, caught: {},
     rod: 'oak', rods: ['oak'],
     props: { oak_lantern: 0, pier_bench: 0, wooden_crate: 0 },
@@ -27,11 +27,11 @@
   const revive = raw => {
     const s = fresh();
     if (!raw || typeof raw !== 'object') return s;
-    // The level scale has changed twice. Older saves keep the level they had, and how far into it they were.
-    if (!(raw.v >= 8)) {
-      const was = l => { const over = raw.v >= 6 ? Math.max(0, l - 20) / 8.8 : 0; return Math.floor(10 * Math.pow(l - 1, 2.5) * (1 + over * over / (1 + (l / 2500) ** 2))); };
+    // The level scale has changed three times. Older saves keep the level they had, and how far into it they were.
+    if (!(raw.v >= 9)) {
+      const v8 = raw.v >= 8 && Cozy.xpTableV8(), was = l => { if (v8) return v8[l]; const over = raw.v >= 6 ? Math.max(0, l - 20) / 8.8 : 0; return Math.floor(10 * Math.pow(l - 1, 2.5) * (1 + over * over / (1 + (l / 2500) ** 2))); };
       const xp = num(raw.xp); let l = 1, b = Cozy.MAX_LEVEL; while (l < b) { const m = (l + b + 1) >> 1; if (was(m) <= xp) l = m; else b = m - 1; }
-      const a = Cozy.xpForLevel(l), k = l < Cozy.MAX_LEVEL ? Math.min(.999, (xp - was(l)) / (was(l + 1) - was(l))) : 0; raw = { ...raw, xp: l < 20 ? xp : Math.ceil(a + (Cozy.xpForLevel(l + 1) - a) * k) };
+      const a = Cozy.xpForLevel(l), k = l < Cozy.MAX_LEVEL ? Math.min(.999, (xp - was(l)) / (was(l + 1) - was(l))) : 0; raw = { ...raw, xp: Math.ceil(a + (Cozy.xpForLevel(l + 1) - a) * k) };
     }
     // The fish changed in v6. Anything in the bag becomes the new fish worth about the same.
     if (!(raw.v >= 6)) for (const k of ['stacks', 'caught']) { const old = raw[k] || {}, now = {}; for (const id in old) { const to = { lantern_eel: 'salmon', river_eel: 'salmon', storm_salmon: 'salmon', golden_koi: 'swordfish', lantern_angler: 'shark', crystal_marlin: 'anglerfish', moonjelly: 'oarfish', abyssal_coelacanth: 'coelacanth', starlight_leviathan: 'glasswing_marlin' }[id] || id; now[to] = num(now[to]) + num(old[id]); } raw = { ...raw, [k]: now }; }
@@ -61,7 +61,7 @@
         given: Object.fromEntries(Cozy.FISH.map(f => [f.id, Math.floor(num(r.given?.[f.id]))]).filter(x => x[1])), goodwill: num(r.goodwill),
       };
     }
-    for (const k in s.quests) { const r = raw.quests?.[k] || {}; s.quests[k] = { i: Math.min(Cozy.quest.QUESTS[k].length, Math.floor(num(r.i))), on: r.on === true, base: Math.floor(num(r.base)), given: Math.floor(num(r.given)), pay: Math.floor(num(r.pay)), left: num(r.left, 3) }; }
+    for (const k in s.quests) { const r = raw.quests?.[k] || {}; s.quests[k] = { i: Math.min(Cozy.quest.QUESTS[k].length, Math.floor(num(r.i))), on: r.on === true, base: Math.floor(num(r.base)), given: Math.floor(num(r.given)), pay: Math.floor(num(r.pay)), left: num(r.left, 3), ...(num(r.n) ? { n: Math.min(5000, Math.floor(num(r.n))) } : {}) }; }
     if (Array.isArray(raw.gear?.own)) { s.gear.own = [...new Set([...s.gear.own, ...raw.gear.own.filter(Cozy.gear.get)])]; for (const [k] of Cozy.gear.SLOTS) { const g = Cozy.gear.get(raw.gear.on?.[k]); if (g && g.slot === k && s.gear.own.includes(g.id)) s.gear.on[k] = g.id; else if (!raw.gear.on?.[k] && k !== 'hat' && k !== 'top') s.gear.on[k] = null; } }
     for (const p of Cozy.POTIONS) if (num(raw.potions?.[p.id])) s.potions[p.id] = Math.floor(num(raw.potions[p.id]));
     { const p = Cozy.POTIONS.find(x => x.id === raw.buff?.id), t = num(raw.buff?.expiresAt); if (p && t > Date.now()) s.buff = { id: p.id, expiresAt: Math.min(t, Date.now() + p.mins * 60000) }; }
